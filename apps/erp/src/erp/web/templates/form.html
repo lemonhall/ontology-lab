@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import field_input %}
+{% block title %}{{ '新建' if mode == 'new' else '编辑' }} {{ entity.name }}{% endblock %}
+{% block crumbs %}
+<a href="/m/{{ entity.key }}">{{ entity.name }}</a><span class="sep">/</span><span>{{ '新建' if mode == 'new' else '编辑' }}</span>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ entity.name }}</div>
+    <h1>{{ '新建' if mode == 'new' else '编辑' }}{{ entity.name }}</h1>
+    <p class="subtle">{{ entity.description or '' }}</p>
+  </div>
+</div>
+
+{% if general_error %}<div class="flash flash-err">{{ general_error }}</div>{% endif %}
+{% if errors.get('_row') %}<div class="flash flash-err">{{ errors['_row'] }}</div>{% endif %}
+
+<form method="post" class="form-card" action="{{ action }}">
+  {% for f in entity.inline_fields() %}
+    {% if values.get(f.name) %}
+    <input type="hidden" name="{{ f.name }}" value="{{ values[f.name] }}">
+    {% endif %}
+  {% endfor %}
+  {% set ns = namespace(current='') %}
+  {% for f in entity.form_fields() %}
+    {% set group = f.group or '基本信息' %}
+    {% if group != ns.current %}
+      {% if ns.current != '' %}</fieldset>{% endif %}
+      <fieldset class="form-section">
+        <legend>{{ group }}</legend>
+      {% set ns.current = group %}
+    {% endif %}
+    {{ field_input(f, values.get(f.name), errors, ref_options) }}
+  {% endfor %}
+  {% if ns.current != '' %}</fieldset>{% endif %}
+
+  <div class="form-actions">
+    <button class="btn btn-primary" type="submit">保存</button>
+    <a class="btn" href="{{ cancel }}">取消</a>
+  </div>
+</form>
+{% endblock %}

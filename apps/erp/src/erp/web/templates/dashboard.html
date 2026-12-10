@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "macros.html" import state_badge %}
+{% block title %}经营概览{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ now.strftime('%Y-%m-%d') }} · {{ user.display_name if user else '—' }}</div>
+    <h1>经营概览</h1>
+    <p class="subtle">西安雁塔精密机械 · 演示数据（{{ today_text }}）</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/mrp">运行 MRP</a>
+    <a class="btn btn-primary" href="/m/sales.order/new">＋ 新建销售订单</a>
+  </div>
+</div>
+
+<div class="kpis">
+  {% for k in kpis %}
+  <div class="kpi kpi-{{ k.tone or 'default' }}">
+    <div class="kpi-label">{{ k.label }}</div>
+    <div class="kpi-value">{{ k.value }}</div>
+    <div class="kpi-hint">{{ k.hint }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="cols">
+  <section class="card">
+    <div class="card-head">
+      <h2>近六个月开票额</h2>
+      <span class="subtle">单位：元</span>
+    </div>
+    <div class="chart">
+      {% for bar in chart %}
+      <div class="chart-col">
+        <div class="chart-value">{{ bar.short }}</div>
+        <div class="chart-bar-wrap"><div class="chart-bar" style="height: {{ bar.pct }}%"></div></div>
+        <div class="chart-label">{{ bar.label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>需要关注</h2>
+    <ul class="alerts">
+      <li>
+        <span class="alert-icon">📉</span>
+        <div><strong>{{ low_stock|length }}</strong> 个物料低于再订货点
+          {% if low_stock %}<div class="subtle small">{{ low_stock[:3]|map(attribute='name')|join('、') }}{% if low_stock|length > 3 %} 等{% endif %}</div>{% endif %}
+        </div>
+      </li>
+      <li>
+        <span class="alert-icon">⏰</span>
+        <div><strong>{{ overdue|length }}</strong> 张应收发票已逾期
+          {% if overdue %}<div class="subtle small">合计 {{ overdue_total }}</div>{% endif %}
+        </div>
+      </li>
+      <li>
+        <span class="alert-icon">🖊</span>
+        <div><strong>{{ pending|length }}</strong> 条审批待处理</div>
+      </li>
+      <li>
+        <span class="alert-icon">🏭</span>
+        <div><strong>{{ wip_count }}</strong> 张生产订单在制</div>
+      </li>
+    </ul>
+  </section>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <div class="card-head">
+      <h2>最近销售订单</h2>
+      <a class="btn btn-sm" href="/m/sales.order">全部</a>
+    </div>
+    <table class="grid compact">
+      <thead><tr><th>订单号</th><th>客户</th><th class="num-col">金额</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for row in recent_orders %}
+        <tr>
+          <td><a href="/m/sales.order/{{ row.id }}">{{ row.number }}</a></td>
+          <td>{{ row.display.customer_id }}</td>
+          <td class="num-col">{{ row.display.total_amount }}</td>
+          <td>{{ state_badge(registry.get('sales.order'), row.status) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">暂无订单</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <h2>生产订单</h2>
+      <a class="btn btn-sm" href="/m/prod.order">全部</a>
+    </div>
+    <table class="grid compact">
+      <thead><tr><th>工单</th><th>产品</th><th class="num-col">计划/完工</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for row in prod_orders %}
+        <tr>
+          <td><a href="/m/prod.order/{{ row.id }}">{{ row.number }}</a></td>
+          <td>{{ row.display.item_id }}</td>
+          <td class="num-col">{{ row.display.qty_planned }} / {{ row.display.qty_completed }}</td>
+          <td>{{ state_badge(registry.get('prod.order'), row.status) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">暂无工单</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+{% if low_stock %}
+<section class="card">
+  <div class="card-head">
+    <h2>库存预警</h2>
+    <a class="btn btn-sm" href="/reports/inventory">库存报表</a>
+  </div>
+  <table class="grid compact">
+    <thead><tr><th>物料</th><th>名称</th><th class="num-col">现有</th><th class="num-col">再订货点</th><th class="num-col">安全库存</th></tr></thead>
+    <tbody>
+      {% for item in low_stock %}
+      <tr>
+        <td><a href="/m/mdm.item/{{ item.id }}">{{ item.code }}</a></td>
+        <td>{{ item.name }}</td>
+        <td class="num-col danger">{{ item.on_hand }}</td>
+        <td class="num-col">{{ item.reorder_point }}</td>
+        <td class="num-col">{{ item.safety_stock }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

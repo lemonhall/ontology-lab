@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}本体视图{% endblock %}
+{% block crumbs %}<span>本体视图</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Ontology</div>
+    <h1>本体视图</h1>
+    <p class="subtle">这份 ERP 的全部业务实体、字段、关系与状态机都声明在本体层。数据库、表单、API 与导出都由它生成。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/ontology.json" target="_blank">导出 JSON</a>
+    <a class="btn" href="/ontology.ttl" target="_blank">导出 Turtle / OWL</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">模块</div><div class="kpi-value">{{ summary.modules }}</div><div class="kpi-hint">业务域</div></div>
+  <div class="kpi"><div class="kpi-label">实体</div><div class="kpi-value">{{ summary.entities }}</div><div class="kpi-hint">类</div></div>
+  <div class="kpi"><div class="kpi-label">字段</div><div class="kpi-value">{{ summary.fields }}</div><div class="kpi-hint">属性</div></div>
+  <div class="kpi"><div class="kpi-label">引用关系</div><div class="kpi-value">{{ summary.relations }}</div><div class="kpi-hint">{{ summary.state_machines }} 个状态机</div></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>模块</h2>
+    <table class="grid compact">
+      <thead><tr><th>模块</th><th class="num-col">实体数</th></tr></thead>
+      <tbody>
+        {% for module in registry.modules %}
+        <tr>
+          <td>{{ module.icon }} {{ module.name }}</td>
+          <td class="num-col">{{ module.entities|length }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>选择实体</h2>
+    <div class="table-wrap" style="max-height:320px; overflow:auto">
+      <table class="grid compact">
+        <tbody>
+          {% for module in registry.modules %}
+          {% for key in module.entities %}
+          {% set e = registry.get(key) %}
+          <tr>
+            <td><a href="/ontology?entity={{ e.key }}">{{ e.icon }} {{ e.name }}</a></td>
+            <td class="subtle mono small">{{ e.key }}</td>
+          </tr>
+          {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{ entity.icon }} {{ entity.name }} <span class="mono small subtle">{{ entity.key }}</span></h2>
+    <a class="btn btn-sm" href="/m/{{ entity.key }}">打开实体</a>
+  </div>
+  {% if entity.description %}<p class="subtle">{{ entity.description }}</p>{% endif %}
+  <div class="cols">
+    <div>
+      <h3 class="small subtle">字段</h3>
+      <table class="grid compact">
+        <tbody>
+          {% for f in entity.fields %}
+          <tr>
+            <td class="mono small">{{ f.name }}</td>
+            <td>{{ f.label }}</td>
+            <td class="subtle small">{{ f.type }}{% if f.enum %} · {{ f.enum }}{% endif %}{% if f.ref %} → {{ f.ref }}{% endif %}</td>
+            <td class="small">{% if f.formula %}<span class="badge badge-info">= {{ f.formula }}</span>{% elif f.required %}<span class="badge badge-warn">必填</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="small subtle">关系</h3>
+      <p class="small"><strong>出边</strong></p>
+      <ul class="refs">
+        {% for rel in outgoing %}
+        <li><span class="mono small">{{ rel.field }}</span> → <a href="/ontology?entity={{ rel.target.key }}">{{ rel.target.name }}</a></li>
+        {% else %}
+        <li class="subtle">无</li>
+        {% endfor %}
+      </ul>
+      <p class="small" style="margin-top:12px"><strong>入边</strong></p>
+      <ul class="refs">
+        {% for rel in incoming %}
+        <li><a href="/ontology?entity={{ rel.entity.key }}">{{ rel.entity.name }}</a> <span class="mono small">.{{ rel.field.name }}</span></li>
+        {% else %}
+        <li class="subtle">无</li>
+        {% endfor %}
+      </ul>
+      {% if entity.states %}
+      <p class="small" style="margin-top:12px"><strong>状态机</strong></p>
+      <div>
+        {% for s in entity.states %}<span class="badge badge-{{ s.tone }}">{{ s.label }}</span> {% endfor %}
+      </div>
+      <ul class="small" style="margin-top:8px">
+        {% for t in entity.transitions %}
+        <li>{{ t.event }}：{{ t.label }} → {{ t.to }}{% if t.handler %} <span class="mono subtle">({{ t.handler }})</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}

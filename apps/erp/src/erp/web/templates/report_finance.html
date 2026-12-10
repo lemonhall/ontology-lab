@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}财务报表{% endblock %}
+{% block crumbs %}<a href="/reports">报表中心</a><span class="sep">/</span><span>财务报表</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">报表</div>
+    <h1>财务报表</h1>
+    <p class="subtle">全部科目余额来自已过账凭证，借贷必须相等。</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">未结应收</div><div class="kpi-value">¥{{ ar_open }}</div><div class="kpi-hint">AR</div></div>
+  <div class="kpi"><div class="kpi-label">未结应付</div><div class="kpi-value">¥{{ ap_open }}</div><div class="kpi-hint">AP</div></div>
+  <div class="kpi"><div class="kpi-label">借方合计</div><div class="kpi-value">{{ totals.debit }}</div><div class="kpi-hint">等于贷方 {{ totals.credit }}</div></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>损益（简化）</h2>
+    <table class="grid compact">
+      <tbody>
+        {% for row in pl %}
+        <tr><td>{{ row.label }}</td><td class="num-col {% if row.strong %}strong{% endif %}">{{ row.value }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>试算平衡</h2>
+    <div class="table-wrap" style="max-height: 420px; overflow: auto;">
+      <table class="grid compact">
+        <thead><tr><th>科目</th><th class="num-col">借方</th><th class="num-col">贷方</th></tr></thead>
+        <tbody>
+          {% for row in trial %}
+          <tr><td>{{ row.code }} {{ row.name }}</td><td class="num-col">{{ row.debit }}</td><td class="num-col">{{ row.credit }}</td></tr>
+          {% else %}
+          <tr><td colspan="3" class="empty">暂无凭证</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

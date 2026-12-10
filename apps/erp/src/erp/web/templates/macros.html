@@ -1,0 +1,55 @@
+{% macro state_badge(entity, key) -%}
+  {%- set s = state_meta(entity, key) -%}
+  {%- if key %}<span class="badge badge-{{ s.tone }}">{{ s.label }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro field_input(f, value, errors, ref_options) -%}
+<div class="field{% if errors.get(f.name) %} has-error{% endif %}">
+  <label for="f_{{ f.name }}">{{ f.label }}{% if f.required %}<span class="req">*</span>{% endif %}</label>
+  {% if f.type == 'text' %}
+    <textarea id="f_{{ f.name }}" name="{{ f.name }}" rows="3" placeholder="{{ f.placeholder }}">{{ value if value is not none else '' }}</textarea>
+  {% elif f.type == 'bool' %}
+    <label class="switch">
+      <input type="checkbox" id="f_{{ f.name }}" name="{{ f.name }}" value="1" {% if value in (True, '1', 1, 'true', 'on') %}checked{% endif %}>
+      <span>是</span>
+    </label>
+  {% elif f.type == 'enum' or f.choices %}
+    <select id="f_{{ f.name }}" name="{{ f.name }}">
+      <option value="">— 未选择 —</option>
+      {% for key, label in enum_options(f) %}
+      <option value="{{ key }}" {% if value|string == key %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  {% elif f.type == 'ref' %}
+    <select id="f_{{ f.name }}" name="{{ f.name }}">
+      <option value="">— 未选择 —</option>
+      {% for oid, olabel in ref_options.get(f.name, []) %}
+      <option value="{{ oid }}" {% if value|string == oid %}selected{% endif %}>{{ olabel }}</option>
+      {% endfor %}
+    </select>
+  {% elif f.type == 'date' %}
+    <input type="date" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value.isoformat() if value and value.isoformat is defined else (value or '') }}">
+  {% elif f.type == 'datetime' %}
+    <input type="datetime-local" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value.strftime('%Y-%m-%dT%H:%M') if value and value.strftime is defined else (value or '') }}">
+  {% elif f.type == 'int' %}
+    <input type="number" step="1" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value if value is not none else '' }}">
+  {% elif f.type == 'money' %}
+    <input type="number" step="0.01" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value if value is not none else '' }}">
+  {% elif f.type in ('decimal', 'qty') %}
+    <input type="number" step="{{ '0.001' if f.type == 'qty' else '0.0001' }}" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value if value is not none else '' }}">
+  {% else %}
+    <input type="text" id="f_{{ f.name }}" name="{{ f.name }}" value="{{ value if value is not none else '' }}" placeholder="{{ f.placeholder }}" {% if f.max_len %}maxlength="{{ f.max_len }}"{% endif %}>
+  {% endif %}
+  {% if errors.get(f.name) %}<div class="field-error">{{ errors[f.name] }}</div>{% endif %}
+  {% if f.help %}<div class="field-help">{{ f.help }}</div>{% endif %}
+</div>
+{%- endmacro %}
+
+{% macro detail_value(f, row) -%}
+  {%- set v = field_value(row, f) -%}
+  {%- if f.type == 'money' %}<span class="num">{{ v }}</span>
+  {%- elif f.type == 'qty' %}<span class="num">{{ v }}</span>
+  {%- elif f.type == 'bool' %}{% if row.raw.get(f.name) %}<span class="badge badge-ok">是</span>{% else %}<span class="muted">否</span>{% endif %}
+  {%- elif f.type == 'ref' %}<span class="ref">{{ v or '—' }}</span>
+  {%- else %}{{ v if v not in (None, '') else '—' }}{% endif %}
+{%- endmacro %}

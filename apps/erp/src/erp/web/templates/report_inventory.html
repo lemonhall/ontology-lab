@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}库存报表{% endblock %}
+{% block crumbs %}<a href="/reports">报表中心</a><span class="sep">/</span><span>库存报表</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">报表</div>
+    <h1>库存报表</h1>
+    <p class="subtle">库存不是一张表，是库存移动流水的汇总。</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">库存总值</div><div class="kpi-value">¥{{ total }}</div><div class="kpi-hint">标准成本口径</div></div>
+  <div class="kpi {% if low %}kpi-bad{% endif %}"><div class="kpi-label">低于再订货点</div><div class="kpi-value">{{ low|length }}</div><div class="kpi-hint">需要补货</div></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>按仓库估值（移动流水口径）</h2>
+    <table class="grid compact">
+      <thead><tr><th>仓库</th><th class="num-col">金额</th></tr></thead>
+      <tbody>
+        {% for row in warehouse_rows %}
+        <tr><td>{{ row.name }}</td><td class="num-col">{{ row.value }}</td></tr>
+        {% else %}
+        <tr><td colspan="2" class="empty">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>库存预警</h2>
+    <table class="grid compact">
+      <thead><tr><th>物料</th><th class="num-col">现有</th><th class="num-col">再订货点</th></tr></thead>
+      <tbody>
+        {% for row in low %}
+        <tr><td>{{ row.code }} · {{ row.name }}</td><td class="num-col danger">{{ row.qty }}</td><td class="num-col">{{ row.reorder }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">全部高于再订货点</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>物料库存</h2>
+  <table class="grid compact">
+    <thead><tr><th>编码</th><th>名称</th><th class="num-col">数量</th><th class="num-col">单位成本</th><th class="num-col">金额</th></tr></thead>
+    <tbody>
+      {% for row in item_rows %}
+      <tr><td><a href="/m/mdm.item/{{ row.id }}">{{ row.code }}</a></td><td>{{ row.name }}</td><td class="num-col">{{ row.qty }}</td><td class="num-col">{{ row.cost }}</td><td class="num-col">{{ row.value }}</td></tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">暂无库存</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

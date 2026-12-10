@@ -1,0 +1,600 @@
+"""Seed a demo manufacturing company.
+
+Everything is created through the same repository and transition engine the UI
+uses, so a successful seed is also an end-to-end test of the ontology: if a ref
+is wrong, an enum is missing or a posting is unbalanced, this script fails.
+
+Run:
+    uv run python -m erp.seed            # create if empty
+    uv run python -m erp.seed --reset    # drop and rebuild
+"""
+
+from __future__ import annotations
+
+import sys
+from datetime import date, timedelta
+from decimal import Decimal
+
+from sqlalchemy import func, select
+
+from . import config
+from .db import Database, from_env
+from .engine import repo, service
+from .engine.models import AppSetting, MODELS
+from .engine.repo import OperationError
+from .onto import REGISTRY
+from . import flows  # noqa: F401  (registers transition handlers)
+
+ACTOR = "seed"
+TODAY = date.today()
+
+
+def d(offset: int) -> date:
+    return TODAY - timedelta(days=offset)
+
+
+def period(months_back: int = 1) -> str:
+    year, month = TODAY.year, TODAY.month - months_back
+    while month <= 0:
+        month += 12
+        year -= 1
+    return f"{year}-{month:02d}"
+
+
+class Seeder:
+    def __init__(self, session) -> None:
+        self.s = session
+        self.ids: dict[str, str] = {}
+
+    # -- primitives --------------------------------------------------------
+    def create(self, key: str, **data):
+        obj = repo.create(self.s, key, data, ACTOR)
+        return obj
+
+    def transition(self, key: str, obj, event: str):
+        return service.apply_transition(self.s, key, obj.id, event, ACTOR)
+
+    def one(self, key: str, **filters):
+        model = MODELS[key]
+        stmt = select(model)
+        for name, value in filters.items():
+            stmt = stmt.where(getattr(model, name) == value)
+        return self.s.execute(stmt).scalars().first()
+
+    # -- sections ----------------------------------------------------------
+    def org(self) -> None:
+        company = self.create(
+            "org.company", code="XAYT", name=config.COMPANY_LEGAL_NAME, short_name="雁塔精密",
+            tax_id="91610113MA6U0000XX", address="西安市雁塔区丈八东路 12 号",
+            phone="029-8888 0000", email="office@yanta-precision.example", currency="CNY",
+            fiscal_month=1,
+        )
+        self.ids["company"] = company.id
+
+        departments = {}
+        for code, name in [
+            ("GM", "总经理办公室"), ("SALES", "销售部"), ("PUR", "采购部"),
+            ("PROD", "生产部"), ("QA", "质量部"), ("FIN", "财务部"),
+            ("EAM", "设备部"), ("HR", "人力资源部"),
+        ]:
+            departments[code] = self.create(
+                "org.department", code=code, name=name, company_id=company.id
+            )
+        self.ids.update({f"dept_{k}": v.id for k, v in departments.items()})
+
+        for code, name, dept, kind in [
+            ("CC-PROD1", "机加工车间", "PROD", "production"),
+            ("CC-PROD2", "装配车间", "PROD", "production"),
+            ("CC-QA", "质量成本", "QA", "service"),
+            ("CC-SALES", "销售费用", "SALES", "sales"),
+            ("CC-ADMIN", "管理费用", "GM", "admin"),
+        ]:
+            self.create("org.cost_center", code=code, name=name,
+                        department_id=departments[dept].id, kind=kind, active=True)
+
+        admin_role = self.create("auth.role", code="admin", name="系统管理员",
+                                 permissions="*", note="全部模块")
+        self.create("auth.role", code="sales", name="销售",
+                    permissions="sales,mdm,inventory", note="销售与主数据")
+        self.create("auth.role", code="purchase", name="采购",
+                    permissions="purchase,mdm,inventory", note="采购与主数据")
+        self.create("auth.role", code="production", name="生产",
+                    permissions="production,inventory,mdm,quality,maintenance", note="生产相关")
+        self.create("auth.role", code="finance", name="财务",
+                    permissions="finance,mdm", note="财务相关")
+
+        self.create("auth.user", username="admin", display_name="系统管理员",
+                    role_id=admin_role.id, email="admin@yanta-precision.example", status="active")
+        self.create("auth.user", username="liming", display_name="李明",
+                    role_id=admin_role.id, status="active")
+        self.create("auth.user", username="wangqiang", display_name="王强",
+                    role_id=admin_role.id, status="active")
+
+    def master_data(self) -> None:
+        uoms = {}
+        for code, name, dec in [("PCS", "件", 0), ("KG", "千克", 3), ("M", "米", 2),
+                                ("SET", "套", 0), ("H", "小时", 2)]:
+            uoms[code] = self.create("mdm.uom", code=code, name=name, decimals=dec)
+        self.ids.update({f"uom_{k}": v.id for k, v in uoms.items()})
+
+        self.create("mdm.currency", code="CNY", name="人民币", symbol="¥", rate_to_cny=1)
+        self.create("mdm.currency", code="USD", name="美元", symbol="$", rate_to_cny=Decimal("7.18"))
+
+        vat_out = self.create("mdm.tax_code", code="VAT13", name="增值税 13%（销项）",
+                              rate=13, kind="output")
+        vat_in = self.create("mdm.tax_code", code="VAT13I", name="增值税 13%（进项）",
+                             rate=13, kind="input")
+        vat_svc = self.create("mdm.tax_code", code="VAT6", name="增值税 6%（服务）",
+                              rate=6, kind="output")
+        self.ids.update({"tax_out": vat_out.id, "tax_in": vat_in.id, "tax_svc": vat_svc.id})
+
+        net30 = self.create("mdm.payment_term", code="NET30", name="月结 30 天", days=30)
+        net60 = self.create("mdm.payment_term", code="NET60", name="月结 60 天", days=60)
+        imm = self.create("mdm.payment_term", code="IMM", name="即期", days=0)
+        self.ids.update({"pt_net30": net30.id, "pt_net60": net60.id, "pt_imm": imm.id})
+
+        warehouses = {}
+        for code, name, type_ in [("WH-RAW", "原料仓", "raw"), ("WH-FG", "成品仓", "fg"),
+                                  ("WH-WIP", "在制仓", "wip"), ("WH-QC", "待检仓", "quarantine")]:
+            warehouses[code] = self.create("mdm.warehouse", code=code, name=name, type=type_,
+                                           manager="王强", active=True)
+        self.ids.update({f"wh_{k.replace('-', '')}": v.id for k, v in warehouses.items()})
+
+        for code, loc, zone, wh in [
+            ("A-01", "钢材区", "A", "WH-RAW"), ("A-02", "铸件区", "A", "WH-RAW"),
+            ("A-03", "标准件区", "A", "WH-RAW"), ("B-01", "成品区", "B", "WH-FG"),
+            ("C-01", "在制品区", "C", "WH-WIP"),
+        ]:
+            self.create("mdm.location", warehouse_id=warehouses[wh].id, code=code, name=loc, zone=zone)
+
+        work_centers = {}
+        for code, name, dept, cap, rate in [
+            ("WC-CNC", "数控加工中心", "PROD", 16, 120),
+            ("WC-LATHE", "数控车床", "PROD", 16, 80),
+            ("WC-ASSY", "装配线", "PROD", 8, 60),
+            ("WC-PAINT", "喷涂线", "PROD", 8, 45),
+            ("WC-QC", "检验台", "QA", 8, 40),
+        ]:
+            work_centers[code] = self.create(
+                "mdm.work_center", code=code, name=name,
+                department_id=self.ids[f"dept_{dept}"], capacity_hours=cap,
+                cost_rate=rate, active=True,
+            )
+        self.ids.update({f"wc_{k.replace('-', '')}": v.id for k, v in work_centers.items()})
+
+        # Chart of accounts
+        for code, name, type_, parent in [
+            ("1001", "库存现金", "asset", None), ("1002", "银行存款", "asset", None),
+            ("1122", "应收账款", "asset", None), ("1221", "其他应收款", "asset", None),
+            ("1403", "原材料", "asset", None), ("1405", "库存商品", "asset", None),
+            ("1601", "固定资产", "asset", None), ("1602", "累计折旧", "asset", None),
+            ("2202", "应付账款", "liability", None), ("2211", "应付职工薪酬", "liability", None),
+            ("2221", "应交税费", "liability", None),
+            ("4001", "实收资本", "equity", None), ("4104", "利润分配", "equity", None),
+            ("5001", "生产成本", "cost", None), ("5101", "制造费用", "cost", None),
+            ("6001", "主营业务收入", "revenue", None), ("6401", "主营业务成本", "cost", None),
+            ("6601", "销售费用", "expense", None), ("6602", "管理费用", "expense", None),
+            ("6603", "财务费用", "expense", None),
+        ]:
+            self.create("mdm.account", code=code, name=name, type=type_,
+                        parent_code=parent, balance_dir="debit" if type_ in (
+                            "asset", "expense", "cost") else "credit", is_leaf=True)
+
+        items = {}
+        item_rows = [
+            # code, name, type, uom, spec, category, cost, price, safety, reorder, lot
+            ("RM-STEEL-45", "45#优质碳素结构钢 φ80", "raw", "KG", "φ80×6000mm", "钢材", 6.5, 0, 500, 300, False),
+            ("RM-CAST-01", "铸铁毛坯 HT250 壳体", "raw", "PCS", "GB-100 壳体毛坯", "铸件", 85, 0, 50, 30, True),
+            ("RM-BEARING-6206", "深沟球轴承 6206", "component", "PCS", "6206-2RS", "轴承", 18, 0, 100, 60, True),
+            ("RM-SEAL-35", "骨架油封 35×62×8", "component", "PCS", "NBR", "密封件", 3.2, 0, 200, 100, False),
+            ("RM-BOLT-M8", "高强度螺栓 M8×30", "component", "PCS", "8.8 级", "标准件", 0.8, 0, 2000, 800, False),
+            ("RM-PAINT-GY", "工业灰环氧漆", "consumable", "KG", "RAL7035", "辅料", 32, 0, 40, 20, False),
+            ("SF-HOUSING-100", "齿轮箱壳体 GB-100", "wip", "PCS", "精加工壳体", "半成品", 320, 0, 10, 5, False),
+            ("FG-GB-100", "齿轮箱 GB-100", "fg", "SET", "i=25 输入 1450rpm", "齿轮箱", 1250, 2350, 5, 3, False),
+            ("FG-RD-50", "减速机 RD-50", "fg", "SET", "i=40 输出 36rpm", "减速机", 860, 1680, 5, 3, False),
+            ("FG-FL-200", "法兰盘 FL-200", "fg", "PCS", "DN200 PN16", "法兰", 45, 96, 30, 20, False),
+        ]
+        for code, name, type_, uom, spec, category, cost, price, safety, reorder, lot in item_rows:
+            items[code] = self.create(
+                "mdm.item", code=code, name=name, type=type_, status="active",
+                uom_id=uoms[uom].id, spec=spec, category=category,
+                standard_cost=Decimal(str(cost)), sale_price=Decimal(str(price)),
+                safety_stock=safety, reorder_point=reorder, lot_controlled=lot,
+                default_warehouse_id=(warehouses["WH-FG"] if type_ == "fg" else warehouses["WH-RAW"]).id,
+                tax_code_id=(vat_out if type_ in ("fg",) else vat_in).id,
+                purchased=type_ in ("raw", "component", "consumable"),
+                manufactured=type_ in ("fg", "wip"),
+            )
+        self.ids.update({f"item_{k}": v.id for k, v in items.items()})
+
+        # BOMs
+        def bom(item_code: str, version: str, lines: list[tuple[str, str, float, float]]) -> str:
+            bom_row = self.create("mdm.bom", item_id=items[item_code].id, version=version,
+                                  status="released", base_qty=1)
+            for no, (component, qty, scrap) in enumerate(lines, start=1):
+                self.create("mdm.bom_line", bom_id=bom_row.id, line_no=no * 10,
+                            component_id=items[component].id, qty=Decimal(str(qty)),
+                            scrap_pct=Decimal(str(scrap)))
+            return bom_row.id
+
+        self.ids["bom_housing"] = bom("SF-HOUSING-100", "V1", [
+            ("RM-CAST-01", 1, 2), ("RM-BOLT-M8", 4, 1),
+        ])
+        self.ids["bom_gb100"] = bom("FG-GB-100", "V1", [
+            ("SF-HOUSING-100", 1, 0), ("RM-BEARING-6206", 4, 0),
+            ("RM-SEAL-35", 2, 2), ("RM-BOLT-M8", 12, 3), ("RM-PAINT-GY", 0.5, 5),
+        ])
+        self.ids["bom_rd50"] = bom("FG-RD-50", "V1", [
+            ("RM-CAST-01", 1, 1), ("RM-BEARING-6206", 2, 0),
+            ("RM-SEAL-35", 1, 2), ("RM-BOLT-M8", 8, 3), ("RM-PAINT-GY", 0.3, 5),
+        ])
+        self.ids["bom_fl200"] = bom("FG-FL-200", "V1", [
+            ("RM-STEEL-45", 3.2, 5), ("RM-PAINT-GY", 0.1, 5),
+        ])
+
+        # Routings
+        def routing(item_code: str, ops: list[tuple[int, str, str, float, float]]) -> str:
+            routing_row = self.create("mdm.routing", item_id=items[item_code].id,
+                                      version="V1", status="released")
+            for seq, name, wc, setup, run in ops:
+                self.create("mdm.routing_operation", routing_id=routing_row.id, seq=seq,
+                            name=name, work_center_id=work_centers[wc].id,
+                            setup_min=Decimal(str(setup)), run_min_per_unit=Decimal(str(run)))
+            return routing_row.id
+
+        self.ids["routing_gb100"] = routing("FG-GB-100", [
+            (10, "粗加工", "WC-CNC", 30, 45), (20, "精加工", "WC-CNC", 15, 30),
+            (30, "装配", "WC-ASSY", 10, 25), (40, "检验", "WC-QC", 5, 8),
+            (50, "喷涂", "WC-PAINT", 10, 6),
+        ])
+        self.ids["routing_rd50"] = routing("FG-RD-50", [
+            (10, "加工", "WC-CNC", 20, 25), (20, "装配", "WC-ASSY", 8, 18),
+            (30, "检验", "WC-QC", 4, 6),
+        ])
+        self.ids["routing_fl200"] = routing("FG-FL-200", [
+            (10, "车削", "WC-LATHE", 20, 12), (20, "检验", "WC-QC", 3, 3),
+        ])
+
+        customers = {}
+        for code, name, type_, term, credit, sales in [
+            ("C-001", "陕西重工机械集团", "company", "NET30", 500000, "李明"),
+            ("C-002", "西安煤矿机械厂", "company", "NET60", 300000, "李明"),
+            ("C-003", "郑州中原传动设备", "dealer", "NET30", 200000, "李明"),
+            ("C-004", "兰州石化装备", "oem", "NET60", 800000, "李明"),
+        ]:
+            customers[code] = self.create(
+                "mdm.customer", code=code, name=name, type=type_, tax_id=f"9161{code[-3:]}000000XX",
+                contact="张经理", phone="139 0000 0000", email=f"{code.lower()}@customer.example",
+                address="西安市雁塔区", currency="CNY",
+                payment_term_id=self.ids[f"pt_{term.lower()}"], credit_limit=credit,
+                salesperson=sales, active=True,
+            )
+        self.ids.update({f"cust_{k}": v.id for k, v in customers.items()})
+
+        suppliers = {}
+        for code, name, type_, term, lead in [
+            ("S-001", "陕西龙钢材料有限公司", "material", "NET30", 5),
+            ("S-002", "洛阳轴承集团", "parts", "NET30", 10),
+            ("S-003", "西安精密铸造厂", "parts", "NET60", 7),
+            ("S-004", "关中标准件商行", "parts", "IMM", 3),
+        ]:
+            suppliers[code] = self.create(
+                "mdm.supplier", code=code, name=name, type=type_, tax_id=f"9161{code[-3:]}1111XX",
+                contact="刘经理", phone="138 0000 0000", email=f"{code.lower()}@supplier.example",
+                address="陕西省", currency="CNY",
+                payment_term_id=self.ids[f"pt_{term.lower()}"], lead_time_days=lead, active=True,
+            )
+        self.ids.update({f"supp_{k}": v.id for k, v in suppliers.items()})
+
+    def people(self) -> None:
+        employees = {}
+        for code, name, dept, position, salary in [
+            ("E001", "张建国", "GM", "总经理", 30000),
+            ("E002", "李明", "SALES", "销售经理", 12000),
+            ("E003", "王强", "PUR", "采购主管", 11000),
+            ("E004", "赵工", "PROD", "生产经理", 14000),
+            ("E005", "陈静", "FIN", "会计", 10000),
+            ("E006", "刘伟", "PROD", "数控操作工", 8000),
+            ("E007", "马涛", "QA", "质检员", 8500),
+        ]:
+            employees[code] = self.create(
+                "hr.employee", code=code, name=name,
+                department_id=self.ids[f"dept_{dept}"], position=position,
+                hire_date=d(900), status="active", salary=Decimal(str(salary)),
+                phone="137 0000 0000", email=f"{code.lower()}@yanta-precision.example",
+            )
+        self.ids.update({f"emp_{k}": v.id for k, v in employees.items()})
+
+        for code, manager in [("GM", "E001"), ("SALES", "E002"), ("PUR", "E003"),
+                              ("PROD", "E004"), ("FIN", "E005"), ("QA", "E007")]:
+            dept = self.one("org.department", code=code)
+            repo.update(self.s, "org.department", dept.id,
+                        {"manager_id": employees[manager].id}, ACTOR)
+
+        self.create(
+            "fin.bank_account", name="基本户", bank_name="中国银行西安雁塔支行",
+            account_no="1020 0000 1111 2222", currency="CNY",
+            balance=Decimal("5000000"), active=True,
+        )
+        self.create("fin.budget", year=TODAY.year, cost_center_id=self.one("org.cost_center", code="CC-PROD1").id,
+                    account_id=self.one("mdm.account", code="5001").id, amount=Decimal("2000000"))
+        self.create("fin.budget", year=TODAY.year, cost_center_id=self.one("org.cost_center", code="CC-ADMIN").id,
+                    account_id=self.one("mdm.account", code="6602").id, amount=Decimal("800000"))
+
+    def opening_journal(self) -> None:
+        entries = [("1002", 5000000, 0), ("4001", 0, 5000000)]
+        journal = self.create("fin.journal", date=d(120), memo="期初实收资本",
+                              source_type="manual", status="posted",
+                              total_debit=Decimal("5000000"), total_credit=Decimal("5000000"))
+        for index, (code, debit, credit) in enumerate(entries, start=1):
+            self.create("fin.journal_line", journal_id=journal.id, line_no=index * 10,
+                        account_id=self.one("mdm.account", code=code).id,
+                        debit=Decimal(str(debit)), credit=Decimal(str(credit)), memo="期初")
+
+    # -- transactions ------------------------------------------------------
+    def purchase(self, supplier: str, order_date: date, receipt_date: date | None,
+                 invoice_date: date | None, lines: list[tuple[str, float, float]]) -> dict:
+        order = self.create(
+            "purchase.order", supplier_id=self.ids[f"supp_{supplier}"],
+            order_date=order_date, expected_date=receipt_date or order_date,
+            currency="CNY", payment_term_id=self.ids["pt_net30"],
+            warehouse_id=self.ids["wh_WHRAW"], buyer="王强",
+        )
+        for index, (item, qty, price) in enumerate(lines, start=1):
+            self.create("purchase.order_line", order_id=order.id, line_no=index * 10,
+                        item_id=self.ids[f"item_{item}"], qty=Decimal(str(qty)),
+                        unit_price=Decimal(str(price)), tax_code_id=self.ids["tax_in"])
+        self.transition("purchase.order", order, "submit")
+        self.transition("purchase.order", order, "approve")
+        self.transition("purchase.order", order, "order")
+
+        receipt = None
+        if receipt_date:
+            receipt = self.create(
+                "purchase.receipt", supplier_id=order.supplier_id, order_id=order.id,
+                receipt_date=receipt_date, warehouse_id=self.ids["wh_WHRAW"],
+            )
+            order_lines = repo.list_rows(self.s, "purchase.order_line", filters={"order_id": order.id}, per=100)[0]
+            for line in order_lines:
+                self.create("purchase.receipt_line", receipt_id=receipt.id,
+                            line_no=line.raw["line_no"], order_line_id=line.id,
+                            item_id=line.raw["item_id"], qty=line.raw["qty"])
+            self.transition("purchase.receipt", receipt, "post")
+
+        invoice = None
+        if invoice_date and receipt is not None:
+            invoice = self.create(
+                "purchase.invoice", supplier_id=order.supplier_id, order_id=order.id,
+                receipt_id=receipt.id, invoice_date=invoice_date,
+                due_date=invoice_date + timedelta(days=30), currency="CNY",
+            )
+            order_lines = repo.list_rows(self.s, "purchase.order_line", filters={"order_id": order.id}, per=100)[0]
+            for line in order_lines:
+                self.create("purchase.invoice_line", invoice_id=invoice.id,
+                            line_no=line.raw["line_no"], item_id=line.raw["item_id"],
+                            qty=line.raw["qty"], unit_price=line.raw["unit_price"],
+                            tax_code_id=self.ids["tax_in"])
+            self.transition("purchase.invoice", invoice, "post")
+        return {"order": order, "receipt": receipt, "invoice": invoice}
+
+    def produce(self, item: str, qty: float, start: date, due: date, complete: bool) -> dict:
+        order = self.create(
+            "prod.order", item_id=self.ids[f"item_{item}"],
+            qty_planned=Decimal(str(qty)), start_date=start, due_date=due,
+            warehouse_id=self.ids["wh_WHFG"],
+        )
+        self.transition("prod.order", order, "release")
+        self.transition("prod.order", order, "start")
+        if complete:
+            self.create("prod.report", order_id=order.id, operation_seq=10,
+                        work_center_id=self.ids["wc_WCCNC"], report_date=due,
+                        qty_good=Decimal(str(qty)), qty_scrap=Decimal("0"),
+                        hours=Decimal(str(round(qty * 0.75, 2))), operator="刘伟")
+            self.transition("prod.order", order, "complete")
+        return {"order": order}
+
+    def sell(self, customer: str, order_date: date, lines: list[tuple[str, float, float]],
+             deliver_on: date | None = None, invoice_on: date | None = None,
+             pay_on: date | None = None, due_days: int = 30) -> dict:
+        order = self.create(
+            "sales.order", customer_id=self.ids[f"cust_{customer}"],
+            order_date=order_date, delivery_date=deliver_on or order_date,
+            currency="CNY", payment_term_id=self.ids["pt_net30"],
+            warehouse_id=self.ids["wh_WHFG"], salesperson="李明",
+        )
+        for index, (item, qty, price) in enumerate(lines, start=1):
+            self.create("sales.order_line", order_id=order.id, line_no=index * 10,
+                        item_id=self.ids[f"item_{item}"], qty=Decimal(str(qty)),
+                        unit_price=Decimal(str(price)), tax_code_id=self.ids["tax_out"],
+                        delivery_date=deliver_on or order_date)
+        self.transition("sales.order", order, "confirm")
+
+        delivery = None
+        if deliver_on:
+            delivery = self.create(
+                "sales.delivery", customer_id=order.customer_id, order_id=order.id,
+                delivery_date=deliver_on, warehouse_id=self.ids["wh_WHFG"],
+                carrier="顺丰重货", tracking_no=f"SF{order.number[-4:]}{TODAY.strftime('%m%d')}",
+            )
+            order_lines = repo.list_rows(self.s, "sales.order_line",
+                                         filters={"order_id": order.id}, per=100)[0]
+            for line in order_lines:
+                self.create("sales.delivery_line", delivery_id=delivery.id,
+                            line_no=line.raw["line_no"], order_line_id=line.id,
+                            item_id=line.raw["item_id"], qty=line.raw["qty"])
+            self.transition("sales.delivery", delivery, "post")
+
+        invoice = None
+        if invoice_on and delivery is not None:
+            invoice = self.create(
+                "sales.invoice", customer_id=order.customer_id, order_id=order.id,
+                delivery_id=delivery.id, invoice_date=invoice_on,
+                due_date=invoice_on + timedelta(days=due_days), currency="CNY",
+            )
+            order_lines = repo.list_rows(self.s, "sales.order_line",
+                                         filters={"order_id": order.id}, per=100)[0]
+            for line in order_lines:
+                self.create("sales.invoice_line", invoice_id=invoice.id,
+                            line_no=line.raw["line_no"], item_id=line.raw["item_id"],
+                            qty=line.raw["qty"], unit_price=line.raw["unit_price"],
+                            tax_code_id=self.ids["tax_out"])
+            self.transition("sales.invoice", invoice, "post")
+
+        payment = None
+        if pay_on and invoice is not None:
+            payment = self.create(
+                "fin.payment", direction="in", partner_type="customer",
+                partner_id=order.customer_id, partner_name="客户",
+                date=pay_on, amount=invoice.total_amount, method="bank",
+                bank_account_id=self.one("fin.bank_account").id,
+                ref_type="sales.invoice", ref_id=invoice.id,
+            )
+            self.transition("fin.payment", payment, "post")
+        return {"order": order, "delivery": delivery, "invoice": invoice, "payment": payment}
+
+    def operations(self) -> None:
+        # Equipment
+        equipment = {}
+        for code, name, model, wc, pdate in [
+            ("EQ-CNC-01", "立式加工中心", "VMC850", "WC-CNC", d(1200)),
+            ("EQ-CNC-02", "立式加工中心", "VMC1160", "WC-CNC", d(800)),
+            ("EQ-LATHE-01", "数控车床", "CK6150", "WC-LATHE", d(1500)),
+            ("EQ-ASSY-01", "装配线", "ZL-20", "WC-ASSY", d(600)),
+            ("EQ-PAINT-01", "喷涂线", "PT-8", "WC-PAINT", d(400)),
+        ]:
+            equipment[code] = self.create(
+                "eam.equipment", code=code, name=name, model=model,
+                work_center_id=self.ids[f"wc_{wc.replace('-', '')}"], location="1 号车间",
+                purchase_date=pdate, status="running", last_maintenance=d(60),
+                next_maintenance=d(-30),
+            )
+        done = self.create("eam.work_order", equipment_id=equipment["EQ-CNC-01"].id,
+                           type="preventive", priority="normal",
+                           planned_date=d(30), description="季度保养：更换主轴油、检查导轨")
+        self.transition("eam.work_order", done, "plan")
+        self.transition("eam.work_order", done, "start")
+        self.transition("eam.work_order", done, "finish")
+
+        # Payroll for last month
+        for code, base in [("E001", 30000), ("E002", 12000), ("E003", 11000),
+                           ("E004", 14000), ("E005", 10000), ("E006", 8000), ("E007", 8500)]:
+            payroll = self.create(
+                "hr.payroll", employee_id=self.ids[f"emp_{code}"], period=period(1),
+                base=Decimal(str(base)), allowance=Decimal(str(round(base * 0.1))),
+                deduction=Decimal(str(round(base * 0.08))),
+            )
+            self.transition("hr.payroll", payroll, "confirm")
+            if code == "E001":
+                self.transition("hr.payroll", payroll, "pay")
+
+        # Attendance sample
+        for code in ("E006", "E007"):
+            self.create("hr.attendance", employee_id=self.ids[f"emp_{code}"], date=d(1),
+                        check_in="08:28", check_out="17:35", hours=Decimal("8.1"), type="work")
+
+
+def seed(session) -> None:
+    seeder = Seeder(session)
+
+    seeder.org()
+    seeder.master_data()
+    seeder.people()
+    seeder.opening_journal()
+
+    # Procurement builds the raw stock.
+    seeder.purchase("S-001", d(60), d(56), d(50), [
+        ("RM-STEEL-45", 2000, 6.5), ("RM-CAST-01", 100, 85), ("RM-PAINT-GY", 50, 32),
+    ])
+    seeder.purchase("S-002", d(50), d(45), d(40), [
+        ("RM-BEARING-6206", 400, 18), ("RM-SEAL-35", 200, 3.2),
+        ("RM-BOLT-M8", 5000, 0.8),
+    ])
+    seeder.purchase("S-003", d(20), d(15), None, [("RM-CAST-01", 200, 85)])
+
+    # Production: housings first, then the two finished products.
+    seeder.produce("SF-HOUSING-100", 30, d(35), d(32), complete=True)
+    seeder.produce("FG-GB-100", 20, d(30), d(26), complete=True)
+    seeder.produce("FG-RD-50", 15, d(20), d(18), complete=True)
+    seeder.produce("FG-FL-200", 50, d(10), d(-5), complete=False)
+
+    # Sales: one collected, one open, two confirmed, one this month.
+    seeder.sell("C-001", d(28), [("FG-GB-100", 5, 2350)], d(26), d(25), d(20))
+    seeder.sell("C-002", d(22), [("FG-RD-50", 10, 1680)], d(16), d(15), None, due_days=10)
+    seeder.sell("C-003", d(12), [("FG-FL-200", 30, 96)], None, None, None)
+    seeder.sell("C-004", d(8), [("FG-GB-100", 3, 2350)], None, None, None)
+    seeder.sell("C-002", d(3), [("FG-GB-100", 2, 2350)], d(2), d(1), d(0))
+
+    # Quotation in flight.
+    quote = seeder.create("sales.quotation", customer_id=seeder.ids["cust_C-002"],
+                          quote_date=d(5), valid_until=d(-25), currency="CNY",
+                          salesperson="李明")
+    seeder.create("sales.quotation_line", quotation_id=quote.id, line_no=10,
+                  item_id=seeder.ids["item_FG-GB-100"], qty=Decimal("20"),
+                  unit_price=Decimal("2280"), tax_code_id=seeder.ids["tax_out"])
+    seeder.transition("sales.quotation", quote, "send")
+
+    # Quality records
+    receipt_line = repo.list_rows(session, "purchase.receipt_line",
+                                  filters={"item_id": seeder.ids["item_RM-BEARING-6206"]}, per=5)[0][0]
+    inspection = seeder.create(
+        "qm.inspection", type="incoming", ref_type="purchase.receipt",
+        ref_id=receipt_line.raw["receipt_id"], item_id=seeder.ids["item_RM-BEARING-6206"],
+        qty=Decimal("400"), sample_size=Decimal("20"), status="pending",
+        inspector="马涛", inspection_date=d(45), defect_qty=Decimal("0"),
+    )
+    seeder.transition("qm.inspection", inspection, "pass")
+
+    ncr = seeder.create(
+        "qm.ncr", source="终检", item_id=seeder.ids["item_FG-FL-200"],
+        qty=Decimal("2"), defect_code="D-07", description="法兰端面划伤",
+        disposition="rework", status="draft", date=d(9), owner="赵工",
+    )
+    seeder.transition("qm.ncr", ncr, "submit")
+
+    seeder.operations()
+
+    # An approval waiting for a human.
+    seeder.create(
+        "wf.approval", doc_type="sales.order", title="C-003 法兰盘订单 8% 折让申请",
+        requester="李明", approver="张建国", comment="客户年采购量达标",
+    )
+
+
+def main(argv: list[str]) -> int:
+    reset = "--reset" in argv
+    db: Database = from_env()
+    if reset:
+        db.drop_all()
+    db.create_all()
+
+    with db.session() as session:
+        existing = session.get(AppSetting, "seeded_at")
+        if existing is not None and not reset:
+            print("数据库已有种子数据，跳过。使用 --reset 重建。")
+            return 0
+        print("开始写入演示数据……")
+        try:
+            seed(session)
+        except Exception:
+            session.rollback()
+            raise
+        session.add(AppSetting(key="seeded_at", value=TODAY.isoformat()))
+        session.commit()
+
+    with db.session() as session:
+        counts = {}
+        for key in REGISTRY.entities:
+            model = MODELS[key]
+            counts[key] = session.execute(
+                select(func.count()).select_from(model)
+            ).scalar_one()
+    total = sum(counts.values())
+    print(f"完成：{len(counts)} 张业务表，共 {total} 条记录。")
+    for module in REGISTRY.modules:
+        n = sum(counts[k] for k in module.entities)
+        print(f"  {module.icon} {module.name}: {n} 条")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

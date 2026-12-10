@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% from "macros.html" import state_badge %}
+{% block title %}{{ entity.name }}{% endblock %}
+{% block crumbs %}<a href="/m/{{ entity.key }}">{{ entity.name }}</a>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ entity.icon }} {{ entity.name }}</h1>
+    <p class="subtle">{{ entity.description or '' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn btn-primary" href="/m/{{ entity.key }}/new">＋ 新建{{ entity.name }}</a>
+  </div>
+</div>
+
+{% if entity.states %}
+<div class="tabs">
+  <a class="tab{% if not status %} active{% endif %}" href="/m/{{ entity.key }}{% if q %}?q={{ q }}{% endif %}">全部</a>
+  {% for s in entity.states %}
+  <a class="tab{% if status == s.key %} active{% endif %}" href="/m/{{ entity.key }}?status={{ s.key }}{% if q %}&amp;q={{ q }}{% endif %}">{{ s.label }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form class="toolbar" method="get" action="/m/{{ entity.key }}">
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  {% if sort %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+  <input class="search" type="search" name="q" value="{{ q }}" placeholder="搜索 {{ entity.name }}…">
+  <button class="btn" type="submit">搜索</button>
+  <span class="subtle">共 {{ total }} 条</span>
+</form>
+
+<div class="table-wrap">
+<table class="grid">
+  <thead>
+    <tr>
+      {% for f in entity.list_fields() %}
+      <th class="{% if f.is_numeric %}num-col{% endif %}">
+        <a href="/m/{{ entity.key }}?sort={{ '-' if sort == f.name or sort == '-' ~ f.name else '' }}{{ f.name }}{% if q %}&amp;q={{ q }}{% endif %}{% if status %}&amp;status={{ status }}{% endif %}">{{ f.label }}</a>
+      </th>
+      {% endfor %}
+      {% if entity.states %}<th>状态</th>{% endif %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      {% for f in entity.list_fields() %}
+      <td class="{% if f.is_numeric %}num-col{% endif %}">
+        {% if loop.first %}
+        <a class="strong" href="/m/{{ entity.key }}/{{ row.id }}">{{ field_value(row, f) or '（未命名）' }}</a>
+        {% else %}{{ field_value(row, f) }}{% endif %}
+      </td>
+      {% endfor %}
+      {% if entity.states %}<td>{{ state_badge(entity, row.status) }}</td>{% endif %}
+    </tr>
+    {% else %}
+    <tr><td colspan="{{ entity.list_fields()|length + (1 if entity.states else 0) }}" class="empty">暂无记录。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+
+{% if pages > 1 %}
+<div class="pagination">
+  {% set base = '/m/' ~ entity.key ~ '?' %}
+  {% if page > 1 %}<a class="btn btn-sm" href="{{ base }}page={{ page - 1 }}{% if q %}&amp;q={{ q }}{% endif %}{% if status %}&amp;status={{ status }}{% endif %}">上一页</a>{% endif %}
+  <span class="subtle">第 {{ page }} / {{ pages }} 页</span>
+  {% if page < pages %}<a class="btn btn-sm" href="{{ base }}page={{ page + 1 }}{% if q %}&amp;q={{ q }}{% endif %}{% if status %}&amp;status={{ status }}{% endif %}">下一页</a>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

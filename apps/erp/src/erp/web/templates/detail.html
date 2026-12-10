@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% from "macros.html" import state_badge, detail_value %}
+{% block title %}{{ row.label }}{% endblock %}
+{% block crumbs %}<a href="/m/{{ entity.key }}">{{ entity.name }}</a><span class="sep">/</span><span>{{ row.label }}</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ entity.name }}{% if row.number %} · {{ row.number }}{% endif %}</div>
+    <h1>{{ row.label or row.number or '（未命名）' }}</h1>
+    <div class="meta-line">
+      {{ state_badge(entity, row.status) }}
+      <span class="subtle">创建于 {{ obj.created_at.strftime('%Y-%m-%d %H:%M') if obj.created_at else '—' }}</span>
+      {% if obj.updated_by %}<span class="subtle">· 最近修改 {{ obj.updated_by }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="page-actions">
+    {% for t in transitions %}
+    <form method="post" action="/m/{{ entity.key }}/{{ row.id }}/t/{{ t.event }}" class="inline"{% if t.confirm %} data-confirm="{{ t.confirm }}"{% endif %}>
+      <button class="btn {% if t.primary %}btn-primary{% elif t.danger %}btn-danger{% endif %}" type="submit">{{ t.label }}</button>
+    </form>
+    {% endfor %}
+    <a class="btn" href="/m/{{ entity.key }}/{{ row.id }}/edit">编辑</a>
+    <form method="post" action="/m/{{ entity.key }}/{{ row.id }}/delete" class="inline" data-confirm="确定删除这条 {{ entity.name }}？此操作不可撤销。">
+      <button class="btn btn-ghost-danger" type="submit">删除</button>
+    </form>
+  </div>
+</div>
+
+{% if row.status and not transitions %}
+<div class="notice">当前状态没有可执行的动作。</div>
+{% endif %}
+
+{% for title, fields in sections %}
+<section class="card">
+  <h2>{{ title }}</h2>
+  <dl class="props">
+    {% for f in fields %}
+    <div class="prop{% if f.is_derived %} derived{% endif %}">
+      <dt>{{ f.label }}</dt>
+      <dd>{{ detail_value(f, row) }}</dd>
+    </div>
+    {% endfor %}
+  </dl>
+</section>
+{% endfor %}
+
+{% for child, field, rows in children %}
+<section class="card">
+  <div class="card-head">
+    <h2>{{ child.icon }} {{ child.name }}<span class="count">{{ rows|length }}</span></h2>
+    <a class="btn btn-sm" href="/m/{{ child.key }}/new?{{ field.name }}={{ row.id }}">＋ 添加</a>
+  </div>
+  {% if rows %}
+  <div class="table-wrap">
+    <table class="grid compact">
+      <thead>
+        <tr>
+          {% for f in child.list_fields() %}<th class="{% if f.is_numeric %}num-col{% endif %}">{{ f.label }}</th>{% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for crow in rows %}
+        <tr>
+          {% for f in child.list_fields() %}
+          <td class="{% if f.is_numeric %}num-col{% endif %}">
+            {% if loop.first %}<a href="/m/{{ child.key }}/{{ crow.id }}">{{ field_value(crow, f) or '—' }}</a>
+            {% else %}{{ field_value(crow, f) }}{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">暂无明细。</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+{% if references %}
+<section class="card">
+  <h2>被引用</h2>
+  <ul class="refs">
+    {% for other, field, count in references %}
+    <li><a href="/m/{{ other.key }}?{{ field.name }}={{ row.id }}">{{ other.name }}</a> <span class="subtle">· {{ count }} 条</span></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>变更记录<span class="count">{{ audit|length }}</span></h2>
+  {% if audit %}
+  <table class="grid compact audit">
+    <thead><tr><th>时间</th><th>操作人</th><th>动作</th><th>变更</th></tr></thead>
+    <tbody>
+      {% for a in audit %}
+      <tr>
+        <td class="nowrap">{{ a.at.strftime('%m-%d %H:%M') }}</td>
+        <td>{{ a.actor }}</td>
+        <td><span class="badge badge-info">{{ a.action }}</span></td>
+        <td class="mono small">{{ audit_changes(a) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="empty">暂无变更记录。</p>
+  {% endif %}
+</section>
+{% endblock %}

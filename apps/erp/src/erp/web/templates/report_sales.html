@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}销售分析{% endblock %}
+{% block crumbs %}<a href="/reports">报表中心</a><span class="sep">/</span><span>销售分析</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">报表</div>
+    <h1>销售分析</h1>
+    <p class="subtle">口径：已过账的销售发票（含部分收款与已收清）。</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">开票总额</div><div class="kpi-value">¥{{ total }}</div><div class="kpi-hint">{{ invoice_count }} 张发票</div></div>
+  <div class="kpi"><div class="kpi-label">已收金额</div><div class="kpi-value">¥{{ collected }}</div><div class="kpi-hint">核销完成</div></div>
+  <div class="kpi kpi-warn"><div class="kpi-label">未结应收</div><div class="kpi-value">¥{{ open_amount }}</div><div class="kpi-hint">待收款</div></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>按客户</h2>
+    <table class="grid compact">
+      <thead><tr><th>客户</th><th class="num-col">开票额</th><th class="num-col">发票数</th><th class="num-col">未结</th></tr></thead>
+      <tbody>
+        {% for row in customer_rows %}
+        <tr><td>{{ row.name }}</td><td class="num-col">{{ row.total }}</td><td class="num-col">{{ row.count }}</td><td class="num-col">{{ row.open }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>按月</h2>
+    <table class="grid compact">
+      <thead><tr><th>月份</th><th class="num-col">开票额</th></tr></thead>
+      <tbody>
+        {% for row in month_rows %}
+        <tr><td>{{ row.label }}</td><td class="num-col">{{ row.amount }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>按物料</h2>
+  <table class="grid compact">
+    <thead><tr><th>物料编码</th><th>物料</th><th class="num-col">数量</th><th class="num-col">金额</th></tr></thead>
+    <tbody>
+      {% for row in item_rows %}
+      <tr><td>{{ row.code }}</td><td>{{ row.name }}</td><td class="num-col">{{ row.qty }}</td><td class="num-col">{{ row.amount }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="empty">暂无数据</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

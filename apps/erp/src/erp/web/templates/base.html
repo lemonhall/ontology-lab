@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ app_name }}{% endblock %} · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <div class="brand-mark">YT</div>
+      <div class="brand-text">
+        <strong>{{ app_name }}</strong>
+        <span>{{ app_subtitle }}</span>
+      </div>
+    </div>
+    <nav class="nav">
+      <a class="nav-item nav-home{% if request.url.path == '/' %} active{% endif %}" href="/">▦ 经营概览</a>
+      {% for module, entities in nav %}
+      <div class="nav-group">
+        <div class="nav-group-title"><span>{{ module.icon }}</span>{{ module.name }}</div>
+        {% for e in entities %}
+        <a class="nav-item{% if active_entity == e.key %} active{% endif %}" href="/m/{{ e.key }}">{{ e.name }}</a>
+        {% endfor %}
+      </div>
+      {% endfor %}
+      <div class="nav-group">
+        <div class="nav-group-title"><span>📊</span>分析与工具</div>
+        <a class="nav-item{% if request.url.path == '/reports' %} active{% endif %}" href="/reports">报表中心</a>
+        <a class="nav-item{% if request.url.path.startswith('/reports/') %} active{% endif %}" href="/reports/sales">经营报表</a>
+        <a class="nav-item{% if request.url.path == '/mrp' %} active{% endif %}" href="/mrp">MRP 运算</a>
+        <a class="nav-item{% if request.url.path == '/ontology' %} active{% endif %}" href="/ontology">本体视图</a>
+        <a class="nav-item" href="/api/docs" target="_blank">API 文档</a>
+      </div>
+    </nav>
+    <div class="sidebar-foot">
+      <span class="dot"></span> SQLite · {{ registry.entities|length }} 个实体
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs">{% block crumbs %}<span>经营概览</span>{% endblock %}</div>
+      <div class="topbar-right">
+        <form method="post" action="/switch-user" class="inline">
+          <select name="user_id" class="user-select" onchange="this.form.submit()">
+            {% for u in users %}
+            <option value="{{ u.id }}" {% if user and u.id == user.id %}selected{% endif %}>{{ u.display_name }}</option>
+            {% endfor %}
+          </select>
+        </form>
+        {% if user %}<span class="role-pill">{{ role.name if role else '未分配角色' }}</span>{% endif %}
+      </div>
+    </header>
+    {% if msg %}<div class="flash flash-ok">{{ msg }}</div>{% endif %}
+    {% if error %}<div class="flash flash-err">{{ error }}</div>{% endif %}
+    <div class="content">
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+</div>
+<script src="/static/app.js"></script>
+</body>
+</html>

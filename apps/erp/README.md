@@ -1,0 +1,61 @@
+# ERP（实验性）
+
+传统制造业 ERP 的骨架实现：正统模块齐全，深度刻意做浅。它同时是本体论实验的**数据底座**
+与**观测对象**。总览见根项目 [README](../../README.md)。
+
+## 快速开始
+
+```powershell
+cd E:\development\ontology-lab\apps\erp
+uv sync
+uv run python -m erp.seed --reset
+uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
+```
+
+打开 <http://127.0.0.1:8710> 。API 文档在 `/api/docs`。
+
+## 它有什么
+
+- 11 个模块：组织权限、主数据、销售、采购、库存、生产、质量、设备维护、财务、人力、审批流
+- 60 个实体、513 个字段、104 条引用关系、20 个状态机
+- 完整单据链：报价→订单→发货→开票→收款；请购→采购→收货→三单匹配→付款；生产下达→领料→完工
+- 复式记账：每次过账生成平衡凭证，试算平衡可查
+- 库存无"库存表"：现有量 = 移动流水之和
+- 本体导出：`/ontology.json`、`/ontology.ttl`
+- JSON API：`/api/{entity}`（列表/详情/创建/修改/删除/状态迁移）
+
+## 目录
+
+```
+src/erp/
+  onto/           本体层（模型 + 11 个模块声明）
+  engine/         生成层（动态模型、CRUD、校验、编号、审计、公式）
+  flows/          过账层（库存移动、凭证、状态联动）
+  web/            页面 + API
+  seed.py         演示数据
+tests/            37 项测试（本体、引擎、单据流、HTTP）
+data/erp.db       本地数据库（可删，用 seed 重建）
+```
+
+## 扩展一个模块
+
+1. 在 `src/erp/onto/modules/` 新建 `yourmod.py`，用 `entity(...)` 声明实体；
+2. 在 `modules/__init__.py` 的 `MODULE_LOADERS` 里注册；
+3. 需要过账就写 `flows/yourmod.py`，用 `@handler("实体.动作")` 注册，并在实体的 `Transition(handler=...)` 引用；
+4. `uv run python -m erp.seed --reset`，页面、表单、API、审计自动出现。
+
+不需要写迁移，也不需要改模板。
+
+## 测试
+
+```powershell
+uv run pytest -q
+```
+
+覆盖：本体完整性、编号/校验/公式/审计、销售到收款全链路、采购三单匹配、生产展开与完工、
+所有实体页面可渲染、API CRUD。
+
+## 注意
+
+- 改表结构必须 `--reset`（没有 Alembic）。
+- 演示数据是真实过账出来的，不是直接 INSERT。

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}采购分析{% endblock %}
+{% block crumbs %}<a href="/reports">报表中心</a><span class="sep">/</span><span>采购分析</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">报表</div>
+    <h1>采购分析</h1>
+    <p class="subtle">口径：已过账的采购发票。</p>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">采购总额</div><div class="kpi-value">¥{{ total }}</div><div class="kpi-hint">含税</div></div>
+  <div class="kpi kpi-warn"><div class="kpi-label">未结应付</div><div class="kpi-value">¥{{ open_amount }}</div><div class="kpi-hint">待付款</div></div>
+</div>
+
+<div class="cols">
+  <section class="card">
+    <h2>按供应商</h2>
+    <table class="grid compact">
+      <thead><tr><th>供应商</th><th class="num-col">金额</th><th class="num-col">发票数</th></tr></thead>
+      <tbody>
+        {% for row in supplier_rows %}
+        <tr><td>{{ row.name }}</td><td class="num-col">{{ row.total }}</td><td class="num-col">{{ row.count }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section class="card">
+    <h2>按物料</h2>
+    <table class="grid compact">
+      <thead><tr><th>物料</th><th class="num-col">数量</th><th class="num-col">金额</th></tr></thead>
+      <tbody>
+        {% for row in item_rows %}
+        <tr><td>{{ row.code }} · {{ row.name }}</td><td class="num-col">{{ row.qty }}</td><td class="num-col">{{ row.amount }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">暂无数据</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

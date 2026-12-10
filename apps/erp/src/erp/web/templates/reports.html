@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}报表中心{% endblock %}
+{% block crumbs %}<span>报表中心</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">分析与工具</div>
+    <h1>报表中心</h1>
+    <p class="subtle">全部由同一份单据流计算得出，没有独立的报表数据库。</p>
+  </div>
+</div>
+<div class="cols">
+  <section class="card">
+    <h2>经营</h2>
+    <ul class="refs">
+      <li><a href="/reports/sales">销售分析</a> <span class="subtle">· 客户、物料、月度趋势</span></li>
+      <li><a href="/reports/purchase">采购分析</a> <span class="subtle">· 供应商、物料</span></li>
+      <li><a href="/reports/production">生产分析</a> <span class="subtle">· 工单进度与成本</span></li>
+    </ul>
+  </section>
+  <section class="card">
+    <h2>资产与财务</h2>
+    <ul class="refs">
+      <li><a href="/reports/inventory">库存报表</a> <span class="subtle">· 仓库估值、预警</span></li>
+      <li><a href="/reports/finance">财务报表</a> <span class="subtle">· 试算平衡、损益</span></li>
+    </ul>
+  </section>
+</div>
+{% endblock %}
