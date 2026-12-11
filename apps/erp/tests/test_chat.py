@@ -37,10 +37,14 @@ def test_chat_page_renders(client):
     response = client.get("/chat")
     assert response.status_code == 200
     assert "工具台" in response.text
-    assert "未配置模型" in response.text or "fake" in response.text
+    assert "ERP 助手" in response.text
 
 
-def test_chat_without_model_returns_400(client):
+def test_chat_without_model_returns_400(client, monkeypatch):
+    monkeypatch.setattr(
+        "erp.web.chat.load_llm_config",
+        lambda: LlmConfig("http://fake", "", "none"),
+    )
     response = client.post("/chat/api", json={"message": "你好"})
     assert response.status_code == 400
     assert "未配置模型" in response.json()["error"]
@@ -75,3 +79,14 @@ def test_tool_console_rejects_unknown_tool(client):
     response = client.post("/tools/run", json={"name": "nope", "args": {}})
     assert response.status_code == 400
     assert response.json()["ok"] is False
+
+
+def test_tool_accepts_number_instead_of_id(client):
+    response = client.post("/tools/run", json={
+        "name": "get_object",
+        "args": {"entity": "sales.order", "id": "SO-2026-0005"},
+    })
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["ok"] is True
+    assert body["result"]["data"]["number"] == "SO-2026-0005"

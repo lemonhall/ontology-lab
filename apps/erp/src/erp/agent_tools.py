@@ -12,6 +12,8 @@ import json
 from datetime import date, datetime
 from decimal import Decimal
 
+from sqlalchemy import select
+
 from .engine import repo, service
 from .engine.repo import OperationError, RefIndex, ValidationError
 from .onto import REGISTRY
@@ -98,11 +100,26 @@ def tool_search_objects(session, args: dict) -> dict:
     }
 
 
+def _resolve(session, entity, ident: str):
+    """Accept either a record id or its human number (SO-2026-0005)."""
+    obj = repo.get(session, entity.key, ident)
+    if obj is not None:
+        return obj
+    if entity.field("number"):
+        model = repo.MODELS[entity.key]
+        obj = session.execute(
+            select(model).where(model.number == ident)
+        ).scalars().first()
+    return obj
+
+
 def tool_get_object(session, args: dict) -> dict:
     entity = _entity(args["entity"])
-    obj = repo.get(session, entity.key, args["id"])
+    obj = _resolve(session, entity, args["id"])
     if obj is None:
-        raise ValueError(f"找不到对象：{args['id']}")
+        raise ValueError(
+            f"找不到对象：{args['id']}（需要 search_objects 返回的 id，或单号如 SO-2026-0005）"
+        )
     view = repo.view(entity, obj, RefIndex(session))
     children = [
         {"entity": child.key, "name": child.name, "count": len(rows)}
@@ -119,7 +136,7 @@ def tool_get_object(session, args: dict) -> dict:
 
 def tool_list_actions(session, args: dict) -> dict:
     entity = _entity(args["entity"])
-    obj = repo.get(session, entity.key, args["id"])
+    obj = _resolve(session, entity, args["id"])
     if obj is None:
         raise ValueError(f"找不到对象：{args['id']}")
     actions = service.describe_actions(entity, obj)
@@ -131,9 +148,13 @@ def tool_list_actions(session, args: dict) -> dict:
 
 
 def tool_run_action(session, args: dict) -> dict:
+    entity = _entity(args["entity"])
+    obj = _resolve(session, entity, args["id"])
+    if obj is None:
+        raise ValueError(f"找不到对象：{args['id']}")
     result = service.apply_action(
         session,
-        args["entity"], args["id"], args["action"],
+        entity.key, obj.id, args["action"],
         args.get("params") or {},
         "agent",
     )
