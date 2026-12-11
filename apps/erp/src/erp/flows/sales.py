@@ -17,8 +17,10 @@ from .common import (
 
 def recalc_order(session, order) -> None:
     lines = lines_of(session, "sales.order_line", "order_id", order.id)
-    order.total_amount = sum((l.qty or 0) * (l.unit_price or 0) for l in lines)
-    order.qty_total = sum(l.qty or 0 for l in lines)
+    total = sum(((l.qty or 0) * (l.unit_price or 0) for l in lines), Decimal("0"))
+    qty = sum((l.qty or 0 for l in lines), Decimal("0"))
+    order.total_amount = total.quantize(Decimal("0.01"))
+    order.qty_total = qty.quantize(Decimal("0.001"))
 
 
 def _open_ar(session, customer_id: str) -> Decimal:
@@ -49,6 +51,34 @@ def order_confirm(ctx) -> None:
 @handler("sales.order_close")
 def order_close(ctx) -> None:
     _sync_order_status(ctx.session, ctx.row)
+
+
+@handler("sales.order_recalculate")
+def order_recalculate(ctx) -> dict:
+    recalc_order(ctx.session, ctx.row)
+    return {
+        "total_amount": str(ctx.row.total_amount or 0),
+        "qty_total": str(ctx.row.qty_total or 0),
+    }
+
+
+@handler("sales.order_apply_discount")
+def order_apply_discount(ctx) -> dict:
+    percent = Decimal(str(ctx.param("pct", 0)))
+    if percent <= 0:
+        raise OperationError("折扣比例必须大于 0")
+    factor = (Decimal("100") - percent) / Decimal("100")
+    lines = lines_of(ctx.session, "sales.order_line", "order_id", ctx.row.id)
+    if not lines:
+        raise OperationError("订单没有明细，无法折扣")
+    for line in lines:
+        line.unit_price = (Decimal(str(line.unit_price or 0)) * factor).quantize(Decimal("0.01"))
+    recalc_order(ctx.session, ctx.row)
+    return {
+        "pct": str(percent),
+        "total_amount": str(ctx.row.total_amount or 0),
+        "lines": len(lines),
+    }
 
 
 @handler("sales.order_cancel")

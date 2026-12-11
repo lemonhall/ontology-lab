@@ -22,6 +22,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 - 复式记账：每次过账生成平衡凭证，试算平衡可查
 - 库存无"库存表"：现有量 = 移动流水之和
 - 本体导出：`/ontology.json`、`/ontology.ttl`
+- Action 层：带参数、带状态前置的可执行动作，`/api/actions/*` 可发现、可调用、可审计
 - JSON API：`/api/{entity}`（列表/详情/创建/修改/删除/状态迁移）
 
 ## 目录

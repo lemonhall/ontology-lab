@@ -241,13 +241,14 @@ def entity_detail(request: Request, key: str, ident: str,
     references = repo.referencing_rows(session, key, ident)
     audit = repo.audit_trail(session, key, ident, 20)
     transitions = entity.transitions_from(view.status) if entity.states else ()
+    actions = entity.actions_for(view.status) if entity.actions else ()
 
     params = request.query_params
     return render(
         request, session, "detail.html",
         entity=entity, row=view, obj=obj, sections=_sections(entity),
         children=children, references=references, audit=audit,
-        transitions=transitions,
+        transitions=transitions, actions=actions,
         msg=params.get("msg"), error=params.get("error"),
     )
 
@@ -287,6 +288,36 @@ def entity_transition(request: Request, key: str, ident: str, event: str,
     try:
         service.apply_transition(session, key, ident, event, actor)
     except (OperationError, ValidationError) as exc:
+        session.rollback()
+        return RedirectResponse(f"/m/{key}/{ident}?error={exc}", status_code=303)
+    return RedirectResponse(f"/m/{key}/{ident}?msg=操作完成", status_code=303)
+
+
+@router.post("/m/{key}/{ident}/a/{name}")
+async def entity_action(request: Request, key: str, ident: str, name: str,
+                        session=Depends(db_session), user=Depends(current_user)):
+    from ..engine import service
+
+    entity = _entity(key)
+    if entity is None:
+        return _deny(request, session, 404)
+    if entity.module not in allowed_modules(session, user):
+        return _deny(request, session)
+
+    action = entity.action(name)
+    if action is None:
+        return _deny(request, session, 404)
+
+    form = await request.form()
+    params = {p.name: form.get(p.name) for p in action.params}
+    actor = user.display_name or user.username if user else "system"
+    try:
+        service.apply_action(session, key, ident, name, params, actor)
+    except ValidationError as exc:
+        session.rollback()
+        detail = "；".join(f"{k}: {v}" for k, v in exc.errors.items())
+        return RedirectResponse(f"/m/{key}/{ident}?error={detail}", status_code=303)
+    except OperationError as exc:
         session.rollback()
         return RedirectResponse(f"/m/{key}/{ident}?error={exc}", status_code=303)
     return RedirectResponse(f"/m/{key}/{ident}?msg=操作完成", status_code=303)

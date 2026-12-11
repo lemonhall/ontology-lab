@@ -6,7 +6,9 @@ chain of records with state, each of which moves stock or money exactly once.
 
 from __future__ import annotations
 
-from ..model import B, D, DT, E, Entity, F, I, M, Q, R, S, T, State, Transition
+from ..model import (
+    Action, ActionParam, B, D, DT, E, Entity, F, I, M, Q, R, S, T, State, Transition,
+)
 
 MODULE_KEY = "sales"
 
@@ -97,6 +99,22 @@ def register(reg) -> None:
             Transition("cancel", "取消订单", "cancelled", ("draft", "confirmed"),
                        handler="sales.order_cancel", danger=True,
                        confirm="取消后不可恢复，是否继续？"),
+        ),
+        actions=(
+            Action(
+                "recalculate", "重算金额", handler="sales.order_recalculate",
+                description="按当前明细重算订单金额与数量，不改变状态。",
+            ),
+            Action(
+                "apply_discount", "整单折扣", handler="sales.order_apply_discount",
+                description="按百分比下调所有明细单价，然后重算总额。",
+                sources=("draft", "confirmed"),
+                params=(
+                    ActionParam("pct", "折扣比例(%)", type="decimal", required=True,
+                                min=0, max=50, help="0-50，例如 10 表示让价 10%"),
+                ),
+                confirm="折扣会直接修改明细单价，是否继续？",
+            ),
         ),
     ))
 

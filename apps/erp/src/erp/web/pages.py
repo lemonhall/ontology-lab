@@ -526,6 +526,18 @@ def _entity_json(entity) -> dict:
              "sources": list(t.sources), "handler": t.handler}
             for t in entity.transitions
         ],
+        "actions": [
+            {"name": a.name, "label": a.label, "description": a.description,
+             "handler": a.handler, "sources": list(a.sources),
+             "params": [
+                 {"name": p.name, "label": p.label, "type": p.type,
+                  "required": p.required, "enum": p.enum,
+                  "choices": [{"key": k, "label": v} for k, v in p.choices],
+                  "default": p.default, "min": p.min, "max": p.max, "help": p.help}
+                 for p in a.params
+             ]}
+            for a in entity.actions
+        ],
         "fields": [_field_json(f) for f in entity.fields],
     }
 
@@ -565,6 +577,8 @@ def ontology_ttl():
         "erp:EnterpriseOntology a owl:Ontology ;",
         f'    rdfs:label "{_ttl_escape(config.APP_NAME)} 业务本体"@zh ;',
         f'    rdfs:comment "由实验性 ERP 自动导出，{datetime.now():%Y-%m-%d %H:%M}"@zh .',
+        "",
+        "erp:Action a owl:Class ; rdfs:label \"动作\"@zh .",
         "",
     ]
     for module in REGISTRY.modules:
@@ -611,6 +625,14 @@ def ontology_ttl():
             lines.append(f'    rdfs:label "{_ttl_escape(f.label)}"@zh ;')
             lines.append(f"    rdfs:domain erp:{cls} ;")
             lines.append(f"    rdfs:range {rng} .")
+        for action in entity.actions:
+            lines.append(f"erp:action_{cls}_{action.name} a erp:Action ;")
+            lines.append(f'    rdfs:label "{_ttl_escape(action.label)}"@zh ;')
+            lines.append(f"    rdfs:domain erp:{cls} ;")
+            if action.sources:
+                states = "、".join(action.sources)
+                lines.append(f'    rdfs:comment "仅限状态：{_ttl_escape(states)}"@zh ;')
+            lines.append(f"    erp:handler \"{action.handler}\" .")
         lines.append("")
 
     for enum in REGISTRY.enums.values():

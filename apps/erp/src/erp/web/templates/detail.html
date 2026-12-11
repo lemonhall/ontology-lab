@@ -44,10 +44,49 @@
 </section>
 {% endfor %}
 
+{% if actions %}
+<section class="card">
+  <h2>其他操作<span class="count">{{ actions|length }}</span></h2>
+  <div class="action-grid">
+    {% for a in actions %}
+    <form class="action-form" method="post" action="/m/{{ entity.key }}/{{ row.id }}/a/{{ a.name }}"{% if a.confirm %} data-confirm="{{ a.confirm }}"{% endif %}>
+      <div class="action-head">
+        <strong>{{ a.label }}</strong>
+        {% if a.description %}<span class="subtle">{{ a.description }}</span>{% endif %}
+      </div>
+      {% for p in a.params %}
+      <label class="action-param">
+        <span>{{ p.label }}{% if p.required %}<i class="req">*</i>{% endif %}</span>
+        {% if p.enum or p.choices %}
+        <select name="{{ p.name }}">
+          <option value="">—</option>
+          {% for key, label in (enum_values(p.enum) if p.enum else p.choices) %}
+          <option value="{{ key }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% elif p.type == 'bool' %}
+        <input type="checkbox" name="{{ p.name }}" value="1">
+        {% elif p.type in ('int', 'decimal') %}
+        <input type="number" step="{{ '0.01' if p.type == 'decimal' else '1' }}" name="{{ p.name }}" value="{{ p.default if p.default is not none else '' }}"{% if p.min is not none %} min="{{ p.min }}"{% endif %}{% if p.max is not none %} max="{{ p.max }}"{% endif %}>
+        {% elif p.type == 'date' %}
+        <input type="date" name="{{ p.name }}">
+        {% else %}
+        <input type="text" name="{{ p.name }}" value="{{ p.default if p.default is not none else '' }}">
+        {% endif %}
+        {% if p.help %}<em class="field-help">{{ p.help }}</em>{% endif %}
+      </label>
+      {% endfor %}
+      <button class="btn {% if a.primary %}btn-primary{% elif a.danger %}btn-danger{% endif %}" type="submit">执行</button>
+    </form>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
 {% for child, field, rows in children %}
 <section class="card">
   <div class="card-head">
-    <h2>{{ child.icon }} {{ child.name }}<span class="count">{{ rows|length }}</span></h2>
+    <h2>{% if child.icon != '·' %}{{ child.icon }} {% endif %}{{ child.name }}<span class="count">{{ rows|length }}</span></h2>
     <a class="btn btn-sm" href="/m/{{ child.key }}/new?{{ field.name }}={{ row.id }}">＋ 添加</a>
   </div>
   {% if rows %}

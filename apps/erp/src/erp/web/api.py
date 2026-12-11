@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from ..engine import repo
+from ..engine import service
 from ..engine.repo import OperationError, RefIndex, ValidationError
-from ..engine.service import apply_transition
 from ..onto import REGISTRY
 from .deps import db_session
 
@@ -81,6 +81,70 @@ def api_entity(key: str):
             for t in entity.transitions
         ],
     }
+
+
+# ---------------------------------------------------------------------------
+# Actions: discover what an object allows, then invoke it
+# ---------------------------------------------------------------------------
+
+@router.get("/actions/{key}")
+def api_action_catalog(key: str):
+    entity = _entity_or_404(key)
+    out = []
+    for t in entity.transitions:
+        out.append({
+            "kind": "transition", "name": t.event, "label": t.label,
+            "description": "", "to": t.to, "sources": list(t.sources),
+            "params": [], "confirm": t.confirm,
+            "primary": t.primary, "danger": t.danger,
+        })
+    for a in entity.actions:
+        out.append({
+            "kind": "action", "name": a.name, "label": a.label,
+            "description": a.description, "to": None, "sources": list(a.sources),
+            "params": [service.param_json(p) for p in a.params],
+            "confirm": a.confirm, "primary": a.primary, "danger": a.danger,
+        })
+    return {"entity": key, "count": len(out), "actions": out}
+
+
+@router.get("/actions/{key}/{ident}")
+def api_object_actions(key: str, ident: str, session=Depends(db_session)):
+    entity = _entity_or_404(key)
+    obj = repo.get(session, key, ident)
+    if obj is None:
+        raise HTTPException(status_code=404, detail="not found")
+    actions = service.describe_actions(entity, obj)
+    return {
+        "entity": key, "id": ident,
+        "status": getattr(obj, "status", None),
+        "actions": actions,
+        "enabled": [a["name"] for a in actions if a["enabled"]],
+    }
+
+
+@router.post("/actions/{key}/{ident}/{name}")
+async def api_run_action(key: str, ident: str, name: str, request: Request,
+                         session=Depends(db_session)):
+    entity = _entity_or_404(key)
+    if repo.get(session, key, ident) is None:
+        raise HTTPException(status_code=404, detail="not found")
+    payload = {}
+    body = await request.body()
+    if body:
+        try:
+            payload = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="body must be a JSON object")
+        if not isinstance(payload, dict):
+            raise HTTPException(status_code=400, detail="body must be a JSON object")
+    try:
+        result = service.apply_action(session, key, ident, name, payload, "api")
+    except ValidationError as exc:
+        return JSONResponse({"errors": exc.errors}, status_code=422)
+    except OperationError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+    return result
 
 
 @router.get("/{key}")
@@ -177,7 +241,7 @@ def api_delete(key: str, ident: str, session=Depends(db_session)):
 def api_transition(key: str, ident: str, event: str, session=Depends(db_session)):
     entity = _entity_or_404(key)
     try:
-        apply_transition(session, key, ident, event, "api")
+        service.apply_transition(session, key, ident, event, "api")
     except OperationError as exc:
         return JSONResponse({"error": str(exc)}, status_code=400)
     obj = repo.get(session, key, ident)
@@ -195,5 +259,6 @@ def _detail(session, entity, obj) -> dict:
             {"entity": child.key, "name": child.name, "count": len(rows)}
             for child, _field, rows in repo.children_rows(session, entity.key, obj.id)
         ],
+        "actions": service.describe_actions(entity, obj),
     }
 

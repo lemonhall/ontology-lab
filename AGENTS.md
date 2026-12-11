@@ -14,7 +14,7 @@ cd E:\development\ontology-lab\apps\erp
 uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
-uv run pytest                            # 全部测试（37 项）
+uv run pytest                            # 全部测试（46 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 
@@ -36,15 +36,17 @@ src/erp/seed.py              演示数据，全部走真实单据流
 分层的硬规则：
 
 1. **业务实体只在 `onto/modules/` 声明**。不要在 `engine/` 或 `web/` 里手写某个实体的表或表单。
-2. **跨单据逻辑只放 `flows/`**，通过 `@handler("实体.动作")` 注册，由状态机的 `handler=` 字段引用。
-3. **路由不写业务规则**。路由只做：取表单 → 调 `repo` / `service` → 渲染或重定向。
-4. **新增模块**：在 `onto/modules/` 加文件 → 在 `modules/__init__.py` 的 `MODULE_LOADERS` 注册 → 需要过账就加 `flows/` → 无需改模板、路由或数据库。
+2. **跨单据逻辑只放 `flows/`**，通过 `@handler("实体.动作")` 注册，由状态机的 `handler=` 字段或 Action 的 `handler=` 引用。
+3. **动作有两种**：改状态用 `Transition`；不改状态、带参数、要回值的用 `Action`（`Entity.actions`）。两者都走 `service.apply_transition` / `service.apply_action`，已有统一路由和 `/api/actions/*`，不要为某个动作单独写路由。
+4. **路由不写业务规则**。路由只做：取表单 → 调 `repo` / `service` → 渲染或重定向。
+5. **新增模块**：在 `onto/modules/` 加文件 → 在 `modules/__init__.py` 的 `MODULE_LOADERS` 注册 → 需要过账就加 `flows/` → 无需改模板、路由或数据库。
 
 ## 不变量（改完必须成立）
 
 - `Σ借 == Σ贷`，对所有 `status=posted` 的凭证。
 - 库存 = `inv.move.qty` 之和；没有"库存表"。
 - 单据状态只能通过 `service.apply_transition` 改变；直接赋值 `row.status` 只允许在"由其他单据推动"的场景（并应在实体的 `external_states` 中声明）。
+- 带参数的动作必须声明为 `Action`，参数类型与范围写在 `ActionParam` 里；handler 从 `ctx.param(name)` 取值，不要自己解析表单。
 - 演示种子必须能 `--reset` 跑通；它同时是端到端测试。
 
 ## 已知坑

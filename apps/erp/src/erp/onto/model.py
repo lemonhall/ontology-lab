@@ -99,6 +99,50 @@ class Transition:
 
 
 @dataclass(frozen=True)
+class ActionParam:
+    """One typed input of an Action."""
+
+    name: str
+    label: str
+    type: str = "str"          # str | text | int | decimal | bool | date | enum | ref
+    required: bool = True
+    enum: str | None = None
+    choices: tuple[tuple[str, str], ...] = ()
+    ref: str | None = None
+    default: Any = None
+    help: str = ""
+    min: float | None = None
+    max: float | None = None
+
+    def to_field(self) -> Field:
+        """Reuse the field coercion/validation rules for action parameters."""
+        return Field(
+            self.name, self.label, self.type,
+            required=self.required, enum=self.enum, choices=self.choices,
+            ref=self.ref, help=self.help,
+        )
+
+
+@dataclass(frozen=True)
+class Action:
+    """A callable operation on an entity, beyond a state transition.
+
+    Actions are the P-style write surface: discoverable, typed, validated and
+    audited. They may or may not change status; if they do, prefer a Transition.
+    """
+
+    name: str
+    label: str
+    handler: str
+    description: str = ""
+    params: tuple[ActionParam, ...] = ()
+    sources: tuple[str, ...] = ()   # allowed statuses; empty means any
+    confirm: str = ""
+    primary: bool = False
+    danger: bool = False
+
+
+@dataclass(frozen=True)
 class Entity:
     key: str
     name: str
@@ -112,6 +156,7 @@ class Entity:
     states: tuple[State, ...] = ()
     initial_state: str = ""
     transitions: tuple[Transition, ...] = ()
+    actions: tuple[Action, ...] = ()
     # States this entity can only enter because *another* document acted on it
     # (e.g. a sales order becomes "delivered" when a delivery is posted).
     external_states: tuple[str, ...] = ()
@@ -159,6 +204,18 @@ class Entity:
         return tuple(
             t for t in self.transitions
             if not t.sources or state in t.sources
+        )
+
+    def action(self, name: str) -> Action | None:
+        for a in self.actions:
+            if a.name == name:
+                return a
+        return None
+
+    def actions_for(self, state: str) -> tuple[Action, ...]:
+        return tuple(
+            a for a in self.actions
+            if not a.sources or state in a.sources
         )
 
     @property

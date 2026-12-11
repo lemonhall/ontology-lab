@@ -116,6 +116,40 @@ class Registry:
                     if s not in keys:
                         raise RegistryError(f"{e.key}: external state {s} unknown")
 
+            events = {t.event for t in e.transitions}
+            seen_actions: set[str] = set()
+            for a in e.actions:
+                if a.name in seen_actions:
+                    raise RegistryError(f"{e.key}: duplicate action {a.name}")
+                if a.name in events:
+                    raise RegistryError(f"{e.key}: action {a.name} collides with a transition")
+                seen_actions.add(a.name)
+                if not a.handler:
+                    raise RegistryError(f"{e.key}.{a.name}: action needs a handler")
+                if e.states:
+                    for s in a.sources:
+                        if s not in keys:
+                            raise RegistryError(f"{e.key}.{a.name}: unknown source state {s}")
+                elif a.sources:
+                    raise RegistryError(f"{e.key}.{a.name}: sources on a stateless entity")
+
+                param_names: set[str] = set()
+                for p in a.params:
+                    if p.name in param_names:
+                        raise RegistryError(f"{e.key}.{a.name}: duplicate param {p.name}")
+                    param_names.add(p.name)
+                    if p.type not in {
+                        "str", "text", "int", "decimal", "bool", "date", "enum", "ref",
+                    }:
+                        raise RegistryError(f"{e.key}.{a.name}.{p.name}: bad type {p.type}")
+                    if p.type == "enum" and not p.enum and not p.choices:
+                        raise RegistryError(f"{e.key}.{a.name}.{p.name}: enum needs a definition")
+                    if p.enum and p.enum not in self.enums:
+                        raise RegistryError(f"{e.key}.{a.name}.{p.name}: unknown enum {p.enum}")
+                    if p.type == "ref":
+                        if not p.ref or p.ref not in self.entities:
+                            raise RegistryError(f"{e.key}.{a.name}.{p.name}: bad ref target")
+
             if e.numbering and "number" not in names:
                 raise RegistryError(f"{e.key}: numbering needs a 'number' field")
 
@@ -129,6 +163,7 @@ class Registry:
                 1 for e in self.entities.values() for f in e.fields if f.type == "ref"
             ),
             "state_machines": sum(1 for e in self.entities.values() if e.states),
+            "actions": sum(len(e.actions) for e in self.entities.values()),
             "per_module": {
                 m.key: {"name": m.name, "entities": len(m.entities)} for m in self.modules
             },

@@ -63,6 +63,7 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 - **状态机**：20 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
 - **派生规则**：行金额、盘点差异、工资实发。
+- **动作（Action）**：2 个已声明的可执行动作（重算金额、整单折扣），带参数、状态前置、审计。
 - **过账规则**：以代码实现（`flows/*.py`），尚未声明化——这是下一阶段最明显的候选。
 
 ## 6. 已知的形式化缺口
@@ -83,3 +84,33 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 - 用 `ontology.ttl` + 实际数据导出 RDF，跑一次 SPARQL 一致性检查（例如"每张已过账发票必有一张平衡凭证"）。
 - 把 `(ref_type, ref_id)` 多态边改写成显式的 `DocumentLink` 类，观察图查询的表达力变化。
 - 用 `/api/*` 做 LLM grounding：让模型回答"SO-2026-0005 为什么是已开票"，要求它引用具体单据与凭证号。
+
+## 8. Action 层（2026-12-11 加入）
+
+Transition 只能改状态。Action 是更宽的写入口：带参数、带前置状态、有副作用、可被发现、会写审计。
+
+声明示例（`sales.order`）：
+
+```python
+Action(
+    "apply_discount", "整单折扣", handler="sales.order_apply_discount",
+    description="按百分比下调所有明细单价，然后重算总额。",
+    sources=("draft", "confirmed"),
+    params=(
+        ActionParam("pct", "折扣比例(%)", type="decimal", required=True, min=0, max=50),
+    ),
+)
+```
+
+三件事：
+
+1. **发现**：`GET /api/actions/sales.order` 返回全部动作定义（含参数 schema）；
+   `GET /api/actions/sales.order/{id}` 返回这个对象当前的动作，带 `enabled` 与不可用原因。
+2. **执行**：`POST /api/actions/sales.order/{id}/apply_discount`，body `{"pct": 10}`。
+   参数按 `ActionParam` 校验（必填、枚举、范围），状态按 `sources` 校验。
+3. **审计**：写 `action:apply_discount`，附参数与返回值。
+
+分工原则：**要改状态就用 Transition；不改状态、带参数、要回值就用 Action。**
+
+界面自动渲染「其他操作」面板：参数按类型出控件（数字/下拉/日期/勾选），执行后回到详情页。
+两个端点同源：`/api/actions/*` 与页面共用 `service.apply_action`，不存在第二套写路径。

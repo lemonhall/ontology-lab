@@ -82,9 +82,14 @@ templates.env.filters["qty"] = _qty
 templates.env.filters["d"] = _date
 templates.env.filters["dt"] = _dt
 templates.env.filters["enum"] = _enum
+def _enum_values(key: str):
+    return list(REGISTRY.enum(key).values)
+
+
 templates.env.globals.update(
     app_registry=REGISTRY,
     enum_options=_options,
+    enum_values=_enum_values,
     state_meta=_state_meta,
     field_value=_field_value,
     audit_changes=_audit_changes,

@@ -18,7 +18,7 @@
   <div class="kpi"><div class="kpi-label">模块</div><div class="kpi-value">{{ summary.modules }}</div><div class="kpi-hint">业务域</div></div>
   <div class="kpi"><div class="kpi-label">实体</div><div class="kpi-value">{{ summary.entities }}</div><div class="kpi-hint">类</div></div>
   <div class="kpi"><div class="kpi-label">字段</div><div class="kpi-value">{{ summary.fields }}</div><div class="kpi-hint">属性</div></div>
-  <div class="kpi"><div class="kpi-label">引用关系</div><div class="kpi-value">{{ summary.relations }}</div><div class="kpi-hint">{{ summary.state_machines }} 个状态机</div></div>
+  <div class="kpi"><div class="kpi-label">引用关系</div><div class="kpi-value">{{ summary.relations }}</div><div class="kpi-hint">{{ summary.state_machines }} 个状态机 · {{ summary.actions }} 个动作</div></div>
 </div>
 
 <div class="cols">
@@ -104,6 +104,19 @@
       <ul class="small" style="margin-top:8px">
         {% for t in entity.transitions %}
         <li>{{ t.event }}：{{ t.label }} → {{ t.to }}{% if t.handler %} <span class="mono subtle">({{ t.handler }})</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% if entity.actions %}
+      <p class="small" style="margin-top:12px"><strong>动作（Action）</strong></p>
+      <ul class="small">
+        {% for a in entity.actions %}
+        <li><span class="mono small">{{ a.name }}</span>：{{ a.label }}
+          {% if a.sources %}<span class="subtle">· 仅限 {{ a.sources|join('、') }}</span>{% endif %}
+          {% if a.params %}<br><span class="subtle">参数：
+            {% for p in a.params %}{{ p.name }}:{{ p.type }}{% if p.required %}*{% endif %}{% if not loop.last %}，{% endif %}{% endfor %}
+          </span>{% endif %}
+        </li>
         {% endfor %}
       </ul>
       {% endif %}
