@@ -140,6 +140,7 @@ class Registry:
                     param_names.add(p.name)
                     if p.type not in {
                         "str", "text", "int", "decimal", "bool", "date", "enum", "ref",
+                        "money", "qty",
                     }:
                         raise RegistryError(f"{e.key}.{a.name}.{p.name}: bad type {p.type}")
                     if p.type == "enum" and not p.enum and not p.choices:

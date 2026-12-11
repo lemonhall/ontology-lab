@@ -15,7 +15,7 @@ uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 uv run python -m erp.mcp_server         # MCP server（stdio）
-uv run pytest                            # 全部测试（54 项）
+uv run pytest                            # 全部测试（60 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 
@@ -27,9 +27,10 @@ uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 src/erp/onto/model.py        元模型：Entity / Field / State / Transition
 src/erp/onto/enums.py        全局受控词表
-src/erp/onto/modules/*.py    11 个模块，只写声明，不写逻辑
+src/erp/onto/modules/*.py    12 个模块，只写声明，不写逻辑
 src/erp/engine/              生成层：动态 SQLAlchemy 模型、CRUD、校验、编号、审计、公式
 src/erp/flows/               运行层：跨单据过账（库存移动、凭证、状态联动）
+src/erp/supply.py            供需平衡与断供影响计算（BOM 展开）
 src/erp/agent_tools.py       agent 工具注册表（MCP / 聊天 / 工具台共用）
 src/erp/mcp_server.py        stdio MCP server
 src/erp/chat.py              聊天 agent 循环（OpenAI 兼容）

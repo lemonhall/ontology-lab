@@ -17,6 +17,7 @@ from sqlalchemy import select
 from .engine import repo, service
 from .engine.repo import OperationError, RefIndex, ValidationError
 from .onto import REGISTRY
+from .supply import find_item, position
 
 
 def _jsonable(value):
@@ -24,6 +25,10 @@ def _jsonable(value):
         return float(value)
     if isinstance(value, (date, datetime)):
         return value.isoformat()
+    if isinstance(value, dict):
+        return {k: _jsonable(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_jsonable(v) for v in value]
     return value
 
 
@@ -121,10 +126,17 @@ def tool_get_object(session, args: dict) -> dict:
             f"找不到对象：{args['id']}（需要 search_objects 返回的 id，或单号如 SO-2026-0005）"
         )
     view = repo.view(entity, obj, RefIndex(session))
-    children = [
-        {"entity": child.key, "name": child.name, "count": len(rows)}
-        for child, _field, rows in repo.children_rows(session, entity.key, obj.id)
-    ]
+    include_children = bool(args.get("include_children"))
+    children = []
+    for child, _field, rows in repo.children_rows(session, entity.key, obj.id):
+        entry = {"entity": child.key, "name": child.name, "count": len(rows)}
+        if include_children:
+            entry["rows"] = [
+                {"id": row.id, "label": row.label,
+                 "data": {k: _jsonable(v) for k, v in row.raw.items()}}
+                for row in rows[:50]
+            ]
+        children.append(entry)
     return {
         "id": view.id, "entity": entity.key, "label": view.label,
         "status": view.status, "status_label": view.status_label,
@@ -145,6 +157,13 @@ def tool_list_actions(session, args: dict) -> dict:
         "actions": actions,
         "enabled": [a["name"] for a in actions if a["enabled"]],
     }
+
+
+def tool_inventory_position(session, args: dict) -> dict:
+    item = find_item(session, str(args.get("item") or "").strip())
+    if item is None:
+        raise ValueError(f"找不到物料：{args.get('item')}")
+    return _jsonable(position(session, item))
 
 
 def tool_run_action(session, args: dict) -> dict:
@@ -201,13 +220,28 @@ TOOLS: dict[str, dict] = {
         "fn": tool_search_objects,
     },
     "get_object": {
-        "description": "读取一条记录的完整字段、子单据数量与当前可用动作。",
+        "description": "读取一条记录的完整字段、子单据与当前可用动作。include_children=true 时连同子单据行一起返回。",
         "parameters": {
             "type": "object",
-            "properties": {"entity": {"type": "string"}, "id": {"type": "string"}},
+            "properties": {
+                "entity": {"type": "string"},
+                "id": {"type": "string"},
+                "include_children": {"type": "boolean", "description": "是否返回子单据明细，默认 false"},
+            },
             "required": ["entity", "id"],
         },
         "fn": tool_get_object,
+    },
+    "inventory_position": {
+        "description": "查看某物料的供需平衡：现有库存、在途采购、生产需求、销售承诺、净缺口，以及候选供应商。",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "item": {"type": "string", "description": "物料编码（如 RM-BEARING-6206）或 id"},
+            },
+            "required": ["item"],
+        },
+        "fn": tool_inventory_position,
     },
     "list_actions": {
         "description": "列出某个对象当前可执行的动作，带 enabled 与不可用原因。",

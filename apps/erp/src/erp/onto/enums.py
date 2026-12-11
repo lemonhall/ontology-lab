@@ -169,6 +169,19 @@ ENUMS: tuple[EnumDef, ...] = (
         ("withdrawn", "已撤回"),
     )),
     EnumDef("priority", "优先级", (("low", "低"), ("normal", "中"), ("high", "高"), ("urgent", "紧急"))),
+
+    # ---- supply chain events --------------------------------------------
+    EnumDef("severity", "严重程度", (
+        ("low", "低"), ("normal", "中"), ("high", "高"), ("critical", "紧急"),
+    )),
+    EnumDef("disruption_status", "断供事件状态", (
+        ("draft", "草稿"), ("open", "已上报"), ("assessed", "已评估"),
+        ("mitigated", "已缓解"), ("closed", "已关闭"),
+    )),
+    EnumDef("impact_kind", "影响类型", (
+        ("stock", "现有库存"), ("in_transit", "在途"),
+        ("production", "生产需求"), ("sales", "销售需求"), ("summary", "净缺口"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

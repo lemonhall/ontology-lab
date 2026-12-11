@@ -21,6 +21,9 @@ SYSTEM_PROMPT = (
     "你是「雁塔精密机械」实验性 ERP 的助手。你可以查询本体、读取单据、执行动作。"
     "规则：1) 先查再答，不要编造单号或金额；2) 修改数据前先用 list_actions 确认动作可用；"
     "3) 只调用工具，不要声称自己执行了没有调用的操作；4) 回答用中文，简洁，给出单据号和关键数字。"
+    "遇到断供、延期、质量类事件时：先用 inventory_position 查该物料的供需平衡，再对事件执行 assess，"
+    "用 get_object(include_children=true) 读影响明细（scm.impact），然后给出方案；需要补单时用 expedite，"
+    "但要说明这会创建草稿采购订单、仍需人工确认。一次只做必要的工具调用，不要重复搜索。"
 )
 
 
@@ -85,7 +88,7 @@ def chat_completion(cfg: LlmConfig, messages: list[dict], tools: list[dict],
         raise ChatError(f"无法连接模型服务：{exc.reason}") from exc
 
 
-def run_chat(session, cfg: LlmConfig, history: list[dict], max_rounds: int = 6):
+def run_chat(session, cfg: LlmConfig, history: list[dict], max_rounds: int = 10):
     """Run one turn. Returns (reply, trace)."""
     convo = [{"role": "system", "content": SYSTEM_PROMPT}] + history
     trace: list[dict] = []

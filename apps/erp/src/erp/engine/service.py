@@ -91,11 +91,12 @@ def apply_transition(session, key: str, ident: str, event: str, actor: str = "sy
         raise OperationError(f"当前状态不允许该操作。可用动作：{labels}")
 
     ctx = Ctx(session, actor, entity, row, event)
+    outcome: dict = {}
     if match.handler:
         fn = HANDLERS.get(match.handler)
         if fn is None:
             raise OperationError(f"动作未实现：{match.handler}")
-        fn(ctx)
+        outcome = fn(ctx) or {}
 
     row.status = match.to
     row.updated_by = actor
@@ -103,7 +104,8 @@ def apply_transition(session, key: str, ident: str, event: str, actor: str = "sy
     session.flush()
     write_audit(session, actor, key, ident, f"transition:{event}",
                 {"from": current, "to": match.to})
-    return row
+    return {"kind": "transition", "name": event, "status": row.status,
+            "label": match.label, "result": outcome}
 
 
 # ---------------------------------------------------------------------------
@@ -161,9 +163,7 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
         None,
     )
     if transition is not None:
-        apply_transition(session, key, ident, name, actor)
-        return {"kind": "transition", "name": name, "status": row.status,
-                "label": transition.label, "result": {}}
+        return apply_transition(session, key, ident, name, actor)
 
     action = entity.action(name)
     if action is None:

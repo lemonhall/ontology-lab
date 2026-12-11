@@ -452,6 +452,18 @@ class Seeder:
             self.transition("fin.payment", payment, "post")
         return {"order": order, "delivery": delivery, "invoice": invoice, "payment": payment}
 
+    def supply_events(self) -> None:
+        supplier = self.one("mdm.supplier", code="S-002")
+        item = self.one("mdm.item", code="RM-BEARING-6206")
+        event = self.create(
+            "scm.disruption",
+            supplier_id=supplier.id, item_id=item.id,
+            qty_short=Decimal("400"), expected_date=d(-3), delay_days=10,
+            severity="high",
+            reason="上游轴承钢供应紧张，本批 400 件需延期 10 天。",
+        )
+        self.transition("scm.disruption", event, "submit")
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -533,9 +545,13 @@ def seed(session) -> None:
                   unit_price=Decimal("2280"), tax_code_id=seeder.ids["tax_out"])
     seeder.transition("sales.quotation", quote, "send")
 
+    seeder.supply_events()
+
     # Quality records
-    receipt_line = repo.list_rows(session, "purchase.receipt_line",
-                                  filters={"item_id": seeder.ids["item_RM-BEARING-6206"]}, per=5)[0][0]
+    receipt_line = repo.list_rows(
+        session, "purchase.receipt_line",
+        filters={"item_id": seeder.ids["item_RM-BEARING-6206"]}, per=5,
+    )[0][0]
     inspection = seeder.create(
         "qm.inspection", type="incoming", ref_type="purchase.receipt",
         ref_id=receipt_line.raw["receipt_id"], item_id=seeder.ids["item_RM-BEARING-6206"],
