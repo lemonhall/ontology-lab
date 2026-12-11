@@ -27,6 +27,8 @@ def register(reg) -> None:
             S("number", "报价单号", max_len=32, readonly=True, list_visible=True),
             R("customer_id", "客户", "mdm.customer", required=True),
             D("quote_date", "报价日期", required=True),
+            D("requested_date", "客户要求交期"),
+            D("promised_date", "承诺交期", readonly=True),
             D("valid_until", "有效期至"),
             S("currency", "币种", max_len=3, default="CNY"),
             R("payment_term_id", "付款条件", "mdm.payment_term"),
@@ -46,6 +48,13 @@ def register(reg) -> None:
             Transition("accept", "客户接受", "accepted", ("sent",), primary=True),
             Transition("reject", "客户拒绝", "rejected", ("sent",), danger=True),
             Transition("expire", "标记失效", "expired", ("sent",)),
+        ),
+        actions=(
+            Action(
+                "promise", "测算承诺交期", handler="sales.quotation_promise",
+                description="按可用量、物料齐套与产能测算可承诺交期，写回承诺交期。",
+                sources=("draft", "sent"),
+            ),
         ),
     ))
 

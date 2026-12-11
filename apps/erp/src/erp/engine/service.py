@@ -193,7 +193,7 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
         "params": {k: str(v) for k, v in values.items()},
         "result": result,
     })
-    return {"kind": "action", "name": name, "status": row.status,
+    return {"kind": "action", "name": name, "status": getattr(row, "status", None),
             "label": action.label, "result": result}
 
 

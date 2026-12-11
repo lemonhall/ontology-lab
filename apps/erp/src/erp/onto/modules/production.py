@@ -7,7 +7,9 @@ template, and its components are the template's edges reified as records.
 
 from __future__ import annotations
 
-from ..model import B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition
+from ..model import (
+    Action, ActionParam, B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition,
+)
 
 MODULE_KEY = "production"
 
@@ -76,6 +78,16 @@ def register(reg) -> None:
                        confirm="完工将扣减组件库存并入库成品，是否继续？"),
             Transition("close", "关闭", "closed", ("completed",)),
             Transition("cancel", "取消", "cancelled", ("draft", "released"), danger=True),
+        ),
+        actions=(
+            Action(
+                "delay", "顺延交期", handler="production.order_delay",
+                description="把开工日与完工日整体往后推若干天（设备故障、缺料时用）。",
+                sources=("released", "in_progress"),
+                params=(
+                    ActionParam("days", "顺延天数", type="int", required=True, min=1, max=30),
+                ),
+            ),
         ),
     ))
 

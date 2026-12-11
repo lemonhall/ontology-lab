@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -10,6 +10,7 @@ from sqlalchemy import select
 from ..engine import repo
 from ..engine.repo import OperationError
 from ..engine.service import handler
+from ..supply import available_to_promise, material_shortages, production_days
 from .common import (
     ACCOUNTS, lines_of, post_journal, require_stock, stock_move, tax_rate,
 )
@@ -32,6 +33,60 @@ def _open_ar(session, customer_id: str) -> Decimal:
         )
     ).scalars().all()
     return sum(((r.total_amount or 0) - (r.paid_amount or 0)) for r in rows)
+
+
+@handler("sales.quotation_promise")
+def quotation_promise(ctx) -> dict:
+    quote = ctx.row
+    lines = lines_of(ctx.session, "sales.quotation_line", "quotation_id", quote.id)
+    if not lines:
+        raise OperationError("报价单没有明细，无法测算")
+
+    plans = []
+    shortfall_total = Decimal("0")
+    worst_days = 0
+    for line in lines:
+        item = ctx.get("mdm.item", line.item_id)
+        if item is None:
+            continue
+        qty = Decimal(str(line.qty or 0))
+        atp = available_to_promise(ctx.session, item.id)
+        gap = max(Decimal("0"), qty - max(Decimal("0"), atp["atp"]))
+        materials = material_shortages(ctx.session, item, gap) if gap > 0 else []
+        capacity = production_days(ctx.session, item, gap) if gap > 0 else {
+            "days": 0, "centers": [], "minutes": Decimal("0"),
+        }
+        lead_days = capacity["days"] + (2 if gap > 0 else 0)
+        worst_days = max(worst_days, lead_days)
+        shortfall_total += gap
+        plans.append({
+            "item": item.code,
+            "qty": str(qty),
+            "on_hand": str(atp["on_hand"]),
+            "in_production": str(atp["in_production"]),
+            "committed": str(atp["committed"]),
+            "atp": str(atp["atp"]),
+            "shortfall": str(gap),
+            "materials": [
+                {"code": m["code"], "required": str(m["required"]),
+                 "available": str(m["available"]), "shortage": str(m["shortage"])}
+                for m in materials
+            ],
+            "capacity": {
+                "days": capacity["days"],
+                "centers": capacity["centers"],
+            },
+            "lead_days": lead_days,
+        })
+
+    promised = date.today() + timedelta(days=max(worst_days, 1))
+    quote.promised_date = promised
+    return {
+        "promised_date": promised.isoformat(),
+        "requested_date": quote.requested_date.isoformat() if quote.requested_date else None,
+        "shortfall_total": str(shortfall_total),
+        "lines": plans,
+    }
 
 
 @handler("sales.order_confirm")

@@ -5,8 +5,12 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
+from sqlalchemy import select
+
+from ..engine.models import MODELS
 from ..engine.repo import OperationError
 from ..engine.service import handler
+from ..supply import supplier_metrics
 from .common import (
     ACCOUNTS, inventory_account, lines_of, post_journal, stock_move, tax_rate,
 )
@@ -20,6 +24,25 @@ def requisition_approve(ctx) -> None:
 @handler("purchase.order_place")
 def order_place(ctx) -> None:
     pass
+
+
+@handler("purchase.supplier_assess_risk")
+def supplier_assess_risk(ctx) -> dict:
+    supplier = ctx.row
+    metrics = supplier_metrics(ctx.session, supplier)
+    supplier.rating = Decimal(str(metrics["rating"]))
+    supplier.risk_level = metrics["risk_level"]
+    return {
+        "supplier": supplier.name,
+        "deliveries": metrics["deliveries"],
+        "on_time": metrics["on_time"],
+        "on_time_rate": metrics["on_time_rate"],
+        "passed": metrics["passed"],
+        "failed": metrics["failed"],
+        "quality_rate": metrics["quality_rate"],
+        "rating": metrics["rating"],
+        "risk_level": metrics["risk_level"],
+    }
 
 
 def _sync_order_status(session, order) -> None:

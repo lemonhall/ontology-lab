@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -151,3 +151,19 @@ def order_complete(ctx) -> None:
         source_id=order.id,
         lines=entries,
     )
+
+@handler("production.order_delay")
+def order_delay(ctx) -> dict:
+    days = int(ctx.param("days") or 0)
+    if days <= 0:
+        raise OperationError("顺延天数必须大于 0")
+    order = ctx.row
+    if order.start_date:
+        order.start_date = order.start_date + timedelta(days=days)
+    if order.due_date:
+        order.due_date = order.due_date + timedelta(days=days)
+    return {
+        "days": days,
+        "start_date": order.start_date.isoformat() if order.start_date else None,
+        "due_date": order.due_date.isoformat() if order.due_date else None,
+    }

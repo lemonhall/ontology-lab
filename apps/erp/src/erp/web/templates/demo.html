@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% block title %}演示{% endblock %}
-{% block crumbs %}<span>演示</span>{% endblock %}
+{% block crumbs %}<a href="/demo">演示</a><span class="sep">/</span><span>{{ demo_title }}</span>{% endblock %}
 {% block content %}
 <div class="page-head">
   <div>
     <div class="eyebrow">Guided demo</div>
-    <h1>十分钟看懂：断供事件怎么被本体接住</h1>
-    <p class="subtle">脚本化演示，跑在数据库的临时副本上。退出后真实数据不变。</p>
+    <h1>{{ demo_title }}</h1>
+    <p class="subtle">{{ demo_subtitle }}</p>
   </div>
   <div class="page-actions">
-    <a class="btn" href="/m/scm.disruption">看真实事件</a>
+    <a class="btn" href="/demo">全部演示</a>
   </div>
 </div>
 
@@ -37,10 +37,9 @@
 </div>
 
 <script>
+const SCENARIO = {{ scenario|tojson }};
 const TOTAL = {{ total }};
-const TITLES = [
-  '开场', '看本体', '事件进入系统', '查供需', '评估影响', '读影响明细', '补单写回', '审计与人工确认',
-];
+const TITLES = {{ steps|tojson }};
 let current = -1;
 let playing = false;
 let timer = null;
@@ -76,7 +75,7 @@ function paint() {
 
 async function go(step) {
   stage.innerHTML = '<p class="subtle">正在重放演示…</p>';
-  const response = await fetch('/demo/api/goto', {
+  const response = await fetch('/demo/api/' + SCENARIO + '/goto', {
     method: 'POST',
     headers: {'Content-Type': 'application/json'},
     body: JSON.stringify({step}),

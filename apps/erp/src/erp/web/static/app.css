@@ -338,3 +338,21 @@ a:hover { text-decoration: underline; }
 .demo-controls { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
 .demo-controls #hint { margin-left: 6px; }
 @media (max-width: 1000px) { .demo-layout { grid-template-columns: 1fr; } .demo-steps { flex-direction: row; overflow-x: auto; position: static; } .demo-cols { grid-template-columns: 1fr; } }
+
+/* ---------- demo hub ---------- */
+.demo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.demo-card {
+  display: flex; flex-direction: column; gap: 8px; padding: 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--shadow); color: inherit; text-decoration: none;
+  transition: border-color .15s ease, transform .15s ease;
+}
+.demo-card:hover { border-color: var(--accent); text-decoration: none; transform: translateY(-1px); }
+.demo-card-top { display: flex; justify-content: space-between; align-items: center; }
+.demo-card-no {
+  width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft);
+  color: var(--accent); display: grid; place-items: center; font-weight: 600; font-size: 12px;
+}
+.demo-card h2 { margin: 4px 0 0; font-size: 15px; }
+.demo-card p { margin: 0; color: var(--ink-soft); font-size: 12.5px; line-height: 1.55; }
+.demo-card-go { margin-top: auto; padding-top: 8px; color: var(--accent); font-size: 12px; }

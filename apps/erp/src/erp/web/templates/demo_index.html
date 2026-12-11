@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}演示{% endblock %}
+{% block crumbs %}<span>演示</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Guided demos</div>
+    <h1>三个场景，看懂本体 + Agent</h1>
+    <p class="subtle">每一步都展示：Agent 调了什么工具、落在哪个本体概念上、数据变成了什么样。全部跑在临时库副本上。</p>
+  </div>
+</div>
+
+<div class="demo-cards">
+  {% for demo in demos %}
+  <a class="demo-card" href="/demo/{{ demo.key }}">
+    <div class="demo-card-top">
+      <span class="demo-card-no">{{ loop.index }}</span>
+      <span class="badge badge-info">{{ demo.total }} 步</span>
+    </div>
+    <h2>{{ demo.title }}</h2>
+    <p>{{ demo.subtitle }}</p>
+    <span class="demo-card-go">进入演示 →</span>
+  </a>
+  {% endfor %}
+</div>
+
+<section class="card" style="margin-top:16px">
+  <h2>每个演示都在讲同一件事</h2>
+  <div class="demo-intro">
+    <div class="demo-intro-item"><strong>本体提供词汇</strong><span>实体、字段、关系、状态机、动作，都是声明，不是口头约定。</span></div>
+    <div class="demo-intro-item"><strong>Agent 只能调用工具</strong><span>查对象、读关系、执行 Action；没有 SQL 通道。</span></div>
+    <div class="demo-intro-item"><strong>动作写回业务对象</strong><span>补单、承诺交期、调整风险等级——都落成正式单据与字段。</span></div>
+    <div class="demo-intro-item"><strong>演示不写真实库</strong><span>每次进入某一步都复制一份数据库，写完即丢。</span></div>
+  </div>
+</section>
+{% endblock %}

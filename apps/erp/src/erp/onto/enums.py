@@ -182,6 +182,9 @@ ENUMS: tuple[EnumDef, ...] = (
         ("stock", "现有库存"), ("in_transit", "在途"),
         ("production", "生产需求"), ("sales", "销售需求"), ("summary", "净缺口"),
     )),
+    EnumDef("supplier_risk", "供应商风险", (
+        ("low", "低"), ("normal", "中"), ("high", "高"), ("critical", "紧急"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

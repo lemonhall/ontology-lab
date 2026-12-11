@@ -1,0 +1,92 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>问题</strong><span>这家供应商交付总是迟到，来料还有不良，还能继续用吗？</span></div>
+  <div class="demo-intro-item"><strong>数据在哪</strong><span>采购单、收货单、检验单——三张表，三个模块。</span></div>
+  <div class="demo-intro-item"><strong>Agent 要算</strong><span>准时率、合格率、加权评分、风险等级。</span></div>
+  <div class="demo-intro-item"><strong>写回</strong><span>评分与风险等级写回供应商档案，采购可以按风险排序。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ supplier.raw.code }} · {{ supplier.raw.name }}</div>
+  <dl class="props">
+    <div class="prop"><dt>交货周期</dt><dd>{{ supplier.display.lead_time_days }} 天</dd></div>
+    <div class="prop"><dt>付款条件</dt><dd>{{ supplier.display.payment_term_id or '—' }}</dd></div>
+    <div class="prop"><dt>当前评分</dt><dd>{{ supplier.display.rating or '未评估' }}</dd></div>
+    <div class="prop"><dt>风险等级</dt><dd>{{ supplier.display.risk_level }}</dd></div>
+    <div class="prop"><dt>联系人</dt><dd>{{ supplier.display.contact or '—' }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ '启用' if supplier.raw.active else '停用' }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 2 %}
+<table class="grid compact">
+  <thead><tr><th>采购订单</th><th>收货单</th><th>预计到货</th><th>实际到货</th><th>是否迟到</th></tr></thead>
+  <tbody>
+    {% for row in metrics.receipts %}
+    <tr>
+      <td>{{ row.order }}</td><td>{{ row.receipt }}</td>
+      <td>{{ row.expected_date or '—' }}</td><td>{{ row.receipt_date or '—' }}</td>
+      <td>{% if row.late %}<span class="badge badge-bad">迟到</span>{% else %}<span class="badge badge-ok">准时</span>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">没有到货记录</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 3 %}
+<table class="grid compact">
+  <thead><tr><th>检验单</th><th>日期</th><th>结果</th><th class="num-col">不良数量</th></tr></thead>
+  <tbody>
+    {% for row in metrics.inspections %}
+    <tr>
+      <td>{{ row.number }}</td><td>{{ row.date or '—' }}</td>
+      <td>{% if row.status == 'pass' %}<span class="badge badge-ok">合格</span>{% else %}<span class="badge badge-bad">{{ row.status }}</span>{% endif %}</td>
+      <td class="num-col">{{ '%0.0f'|format(row.defect_qty or 0) }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">没有检验记录</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 4 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>到货次数</span><strong>{{ metrics.deliveries }}</strong></div>
+  <div class="demo-kpi"><span>准时率</span><strong>{{ metrics.on_time_rate }}%</strong></div>
+  <div class="demo-kpi"><span>合格率</span><strong>{{ metrics.quality_rate }}%</strong></div>
+  <div class="demo-kpi demo-kpi-net"><span>评分</span><strong>{{ metrics.rating }}</strong></div>
+  <div class="demo-kpi"><span>风险等级</span><strong>{{ metrics.risk_level }}</strong></div>
+</div>
+<p class="small subtle">评分 = 100 ×（0.6 × 准时率 + 0.4 × 合格率）。</p>
+
+{% elif step == 5 and result %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>写回评分</span><strong>{{ result.result.rating }}</strong></div>
+  <div class="demo-kpi"><span>写回风险</span><strong>{{ result.result.risk_level }}</strong></div>
+  <div class="demo-kpi"><span>操作人</span><strong>{{ result.name }}</strong></div>
+</div>
+<h3 class="demo-sub">审计</h3>
+<table class="grid compact">
+  <thead><tr><th>时间</th><th>操作人</th><th>动作</th></tr></thead>
+  <tbody>
+    {% for a in audit %}
+    <tr><td class="small">{{ a.at.strftime('%m-%d %H:%M') }}</td><td class="small">{{ a.actor }}</td><td class="small"><span class="badge badge-info">{{ a.action }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">演示结束。真实供应商档案评分仍是原值。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

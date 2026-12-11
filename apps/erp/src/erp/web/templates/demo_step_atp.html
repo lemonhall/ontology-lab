@@ -1,0 +1,89 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>问题</strong><span>客户要 20 台，两周内到货。能不能接？</span></div>
+  <div class="demo-intro-item"><strong>Agent 要查</strong><span>可用量、BOM 物料、工作中心产能。</span></div>
+  <div class="demo-intro-item"><strong>写回</strong><span>承诺交期写回报价单，不是口头答复。</span></div>
+  <div class="demo-intro-item"><strong>安全</strong><span>演示库副本，不碰真实数据。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ quote.raw.number }}</div>
+  <dl class="props">
+    <div class="prop"><dt>客户</dt><dd>{{ quote.display.customer_id }}</dd></div>
+    <div class="prop"><dt>物料</dt><dd>{{ item.code if item else '' }} · {{ item.name if item else '' }}</dd></div>
+    <div class="prop"><dt>需求数量</dt><dd>{{ '%0.0f'|format(qty) }}</dd></div>
+    <div class="prop"><dt>客户要求交期</dt><dd>{{ quote.display.requested_date }}</dd></div>
+    <div class="prop"><dt>当前承诺交期</dt><dd>{{ quote.display.promised_date or '尚未承诺' }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ quote.display.status }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 2 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>现有库存</span><strong>{{ '%0.0f'|format(atp.on_hand) }}</strong></div>
+  <div class="demo-kpi"><span>在制</span><strong>{{ '%0.0f'|format(atp.in_production) }}</strong></div>
+  <div class="demo-kpi"><span>已承诺</span><strong>{{ '%0.0f'|format(atp.committed) }}</strong></div>
+  <div class="demo-kpi demo-kpi-net"><span>可承诺 ATP</span><strong>{{ '%0.0f'|format(atp.atp) }}</strong></div>
+  <div class="demo-kpi"><span>本次需求</span><strong>{{ '%0.0f'|format(qty) }}</strong></div>
+  <div class="demo-kpi"><span>缺口</span><strong>{{ '%0.0f'|format(gap) }}</strong></div>
+</div>
+<p class="small subtle">ATP = 现有 + 在制 − 已承诺。缺口部分才需要排产。</p>
+
+{% elif step == 3 %}
+<h3 class="demo-sub">物料齐套（沿 BOM 展开缺口的 {{ '%0.0f'|format(gap) }} 台）</h3>
+<table class="grid compact">
+  <thead><tr><th>组件</th><th class="num-col">需要</th><th class="num-col">现有</th><th class="num-col">缺口</th></tr></thead>
+  <tbody>
+    {% for row in materials %}
+    <tr><td>{{ row.code }} · {{ row.name }}</td><td class="num-col">{{ '%0.1f'|format(row.required) }}</td><td class="num-col">{{ '%0.1f'|format(row.available) }}</td><td class="num-col danger">{{ '%0.1f'|format(row.shortage) }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">物料全部齐套，不需要采购。</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<h3 class="demo-sub" style="margin-top:14px">产能（按工艺路线累加到工作中心）</h3>
+<table class="grid compact">
+  <thead><tr><th>工作中心</th><th class="num-col">工时</th><th class="num-col">日产能</th><th class="num-col">需要天数</th></tr></thead>
+  <tbody>
+    {% for row in capacity.centers %}
+    <tr><td>{{ row.code }} · {{ row.name }}</td><td class="num-col">{{ row.hours }} h</td><td class="num-col">{{ row.capacity_hours }} h</td><td class="num-col">{{ row.days }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">没有产能数据</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">建议提前期：{{ lead_days }} 天（产能 {{ capacity.days }} 天 + 缓冲）。</p>
+
+{% elif step == 4 and result %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>承诺交期</span><strong>{{ result.result.promised_date }}</strong></div>
+  <div class="demo-kpi"><span>客户要求</span><strong>{{ result.result.requested_date or '—' }}</strong></div>
+  <div class="demo-kpi"><span>缺口总数</span><strong>{{ '%0.0f'|format(result.result.shortfall_total|float) }}</strong></div>
+</div>
+<p class="small subtle">动作把日期写回 <code>promised_date</code>，并返回每一行的拆解，销售可以直接引用。</p>
+
+{% elif step == 5 %}
+<table class="grid compact">
+  <thead><tr><th>时间</th><th>操作人</th><th>动作</th></tr></thead>
+  <tbody>
+    {% for a in audit %}
+    <tr><td class="small">{{ a.at.strftime('%m-%d %H:%M') }}</td><td class="small">{{ a.actor }}</td><td class="small"><span class="badge badge-info">{{ a.action }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">演示结束。真实库里这张报价单的承诺交期没有变。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

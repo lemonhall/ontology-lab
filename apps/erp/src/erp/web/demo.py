@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Body, Depends, Request
+from fastapi.responses import JSONResponse
 
 from ..db import Database
-from ..demo import TOTAL, demo_path, goto
+from ..demo import catalog, demo_path, goto, scenario
 from .deps import current_user, db_session
 from .templating import render, templates
 
@@ -23,19 +24,38 @@ def _demo_db(request: Request) -> Database:
 
 
 @router.get("/demo")
-def demo_page(request: Request, session=Depends(db_session), user=Depends(current_user)):
-    return render(request, session, "demo.html", total=TOTAL)
+def demo_index(request: Request, session=Depends(db_session), user=Depends(current_user)):
+    return render(request, session, "demo_index.html", demos=catalog())
 
 
-@router.post("/demo/api/goto")
-def demo_goto(request: Request, payload: dict = Body(...),
+@router.get("/demo/{key}")
+def demo_page(key: str, request: Request, session=Depends(db_session),
+              user=Depends(current_user)):
+    try:
+        module = scenario(key)
+    except KeyError:
+        return render(request, session, "error.html", status_code=404,
+                      code=404, message="没有这个演示")
+    return render(
+        request, session, "demo.html",
+        scenario=key, total=module.TOTAL, steps=module.STEPS,
+        demo_title=module.TITLE, demo_subtitle=module.SUBTITLE,
+    )
+
+
+@router.post("/demo/api/{key}/goto")
+def demo_goto(key: str, request: Request, payload: dict = Body(...),
               session=Depends(db_session), user=Depends(current_user)):
+    try:
+        module = scenario(key)
+    except KeyError:
+        return JSONResponse({"error": "unknown scenario"}, status_code=404)
     step = int(payload.get("step") or 0)
-    data = goto(request.app.state.db, _demo_db(request), step)
-    html = templates.env.get_template("demo_step.html").render(**data)
+    data = goto(request.app.state.db, _demo_db(request), key, step)
+    html = templates.env.get_template(f"demo_step_{key}.html").render(**data)
     return {
         "step": data["step"],
-        "total": TOTAL,
+        "total": module.TOTAL,
         "title": data["title"],
         "html": html,
     }

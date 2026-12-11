@@ -333,10 +333,11 @@ class Seeder:
 
     # -- transactions ------------------------------------------------------
     def purchase(self, supplier: str, order_date: date, receipt_date: date | None,
-                 invoice_date: date | None, lines: list[tuple[str, float, float]]) -> dict:
+                 invoice_date: date | None, lines: list[tuple[str, float, float]],
+                 expected_date: date | None = None) -> dict:
         order = self.create(
             "purchase.order", supplier_id=self.ids[f"supp_{supplier}"],
-            order_date=order_date, expected_date=receipt_date or order_date,
+            order_date=order_date, expected_date=expected_date or receipt_date or order_date,
             currency="CNY", payment_term_id=self.ids["pt_net30"],
             warehouse_id=self.ids["wh_WHRAW"], buyer="王强",
         )
@@ -520,7 +521,7 @@ def seed(session) -> None:
     seeder.purchase("S-002", d(50), d(45), d(40), [
         ("RM-BEARING-6206", 400, 18), ("RM-SEAL-35", 200, 3.2),
         ("RM-BOLT-M8", 5000, 0.8),
-    ])
+    ], expected_date=d(48))
     seeder.purchase("S-003", d(20), d(15), None, [("RM-CAST-01", 200, 85)])
 
     # Production: housings first, then the two finished products.
@@ -528,6 +529,7 @@ def seed(session) -> None:
     seeder.produce("FG-GB-100", 20, d(30), d(26), complete=True)
     seeder.produce("FG-RD-50", 15, d(20), d(18), complete=True)
     seeder.produce("FG-FL-200", 50, d(10), d(-5), complete=False)
+    seeder.produce("FG-RD-50", 10, d(2), d(-6), complete=False)
 
     # Sales: one collected, one open, two confirmed, one this month.
     seeder.sell("C-001", d(28), [("FG-GB-100", 5, 2350)], d(26), d(25), d(20))
@@ -538,7 +540,8 @@ def seed(session) -> None:
 
     # Quotation in flight.
     quote = seeder.create("sales.quotation", customer_id=seeder.ids["cust_C-002"],
-                          quote_date=d(5), valid_until=d(-25), currency="CNY",
+                          quote_date=d(5), requested_date=TODAY + timedelta(days=14),
+                          valid_until=d(-25), currency="CNY",
                           salesperson="李明")
     seeder.create("sales.quotation_line", quotation_id=quote.id, line_no=10,
                   item_id=seeder.ids["item_FG-GB-100"], qty=Decimal("20"),
@@ -559,6 +562,16 @@ def seed(session) -> None:
         inspector="马涛", inspection_date=d(45), defect_qty=Decimal("0"),
     )
     seeder.transition("qm.inspection", inspection, "pass")
+
+    seal_line = repo.list_rows(session, "purchase.receipt_line",
+                               filters={"item_id": seeder.ids["item_RM-SEAL-35"]}, per=5)[0][0]
+    failed = seeder.create(
+        "qm.inspection", type="incoming", ref_type="purchase.receipt",
+        ref_id=seal_line.raw["receipt_id"], item_id=seeder.ids["item_RM-SEAL-35"],
+        qty=Decimal("200"), sample_size=Decimal("20"), status="pending",
+        inspector="马涛", inspection_date=d(44), defect_qty=Decimal("8"),
+    )
+    seeder.transition("qm.inspection", failed, "fail")
 
     ncr = seeder.create(
         "qm.ncr", source="终检", item_id=seeder.ids["item_FG-FL-200"],

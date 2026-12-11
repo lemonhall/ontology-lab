@@ -7,7 +7,7 @@ plus a set of versioned structures (BOM, routing) built on top of it.
 
 from __future__ import annotations
 
-from ..model import B, D, E, Entity, I, M, Q, R, S, T
+from ..model import Action, B, D, E, Entity, I, M, Q, R, S, T
 
 MODULE_KEY = "mdm"
 
@@ -215,7 +215,15 @@ def register(reg) -> None:
             S("currency", "结算币种", max_len=3, default="CNY"),
             R("payment_term_id", "付款条件", "mdm.payment_term"),
             I("lead_time_days", "交货周期(天)", default=7),
+            M("rating", "绩效评分", default=0, help="0-100，由 assess_risk 计算"),
+            E("risk_level", "风险等级", "supplier_risk", default="normal"),
             B("active", "启用", default=True),
+        ),
+        actions=(
+            Action(
+                "assess_risk", "评估供应商风险", handler="purchase.supplier_assess_risk",
+                description="按准时交付率、检验合格率计算评分并写回风险等级。",
+            ),
         ),
     ))
 
