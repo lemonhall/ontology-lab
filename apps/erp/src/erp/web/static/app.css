@@ -298,3 +298,43 @@ a:hover { text-decoration: underline; }
 .mini-label { display: block; font-size: 11px; color: var(--ink-mute); margin: 6px 0 3px; }
 .tool-out { margin-top: 10px; background: #0f172a; color: #d7e2f1; border-radius: 8px; padding: 10px; font-size: 11.5px; min-height: 60px; max-height: 320px; overflow: auto; white-space: pre-wrap; }
 @media (max-width: 1000px) { .chat-layout { grid-template-columns: 1fr; } .chat-card { height: 60vh; } }
+
+/* ---------- guided demo ---------- */
+.demo-bar { margin-bottom: 14px; }
+.demo-progress { height: 4px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.demo-progress-fill { height: 100%; width: 0; background: linear-gradient(90deg, #3b82f6, #16b8a6); transition: width .35s ease; }
+.demo-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; font-size: 12px; color: var(--ink-mute); }
+.demo-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
+.demo-steps { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 60px; }
+.demo-step { display: flex; gap: 8px; align-items: center; text-align: left; border: 0; background: transparent; padding: 7px 9px; border-radius: 8px; font: inherit; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
+.demo-step:hover { background: #eef2f7; }
+.demo-step.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.demo-step.done { color: var(--ok); }
+.demo-step-no { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #e9edf3; font-size: 11px; color: var(--ink-soft); }
+.demo-step.active .demo-step-no { background: var(--accent); color: #fff; }
+.demo-step.done .demo-step-no { background: var(--ok-soft); color: var(--ok); }
+.demo-stage { min-height: 520px; padding: 18px 20px; }
+.demo-head { margin-bottom: 14px; }
+.demo-step-badge { font-size: 11px; letter-spacing: .08em; color: var(--ink-mute); text-transform: uppercase; }
+.demo-head h2 { margin: 3px 0 6px; font-size: 18px; }
+.demo-lead { margin: 0; color: var(--ink-soft); font-size: 13px; line-height: 1.6; }
+.demo-intro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 14px 0; }
+.demo-intro-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; background: #fbfcfd; }
+.demo-intro-item strong { font-size: 12.5px; color: var(--accent); }
+.demo-intro-item span { font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
+.demo-sub { font-size: 12.5px; margin: 4px 0 8px; color: var(--ink-soft); }
+.demo-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.demo-event-card { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fbfcfd; }
+.demo-event-no { font-size: 18px; font-weight: 650; margin-bottom: 10px; }
+.demo-kpis, .demo-result { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.demo-kpi { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 2px; background: #fbfcfd; }
+.demo-kpi span { font-size: 11.5px; color: var(--ink-mute); }
+.demo-kpi strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.demo-kpi-net strong { color: var(--warn); }
+.demo-po { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: #fbfcfd; }
+.demo-po-head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; font-size: 14px; }
+.demo-foot { margin-top: 16px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
+.demo-tool, .demo-onto { font-size: 12px; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+.demo-controls { display: flex; gap: 8px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+.demo-controls #hint { margin-left: 6px; }
+@media (max-width: 1000px) { .demo-layout { grid-template-columns: 1fr; } .demo-steps { flex-direction: row; overflow-x: auto; position: static; } .demo-cols { grid-template-columns: 1fr; } }

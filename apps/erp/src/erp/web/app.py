@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from ..db import Database, from_env
-from . import api, chat, crud, pages
+from . import api, chat, crud, demo, pages
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -31,4 +31,5 @@ def create_app(db: Database | None = None) -> FastAPI:
     app.include_router(crud.router)
     app.include_router(api.router)
     app.include_router(chat.router)
+    app.include_router(demo.router)
     return app

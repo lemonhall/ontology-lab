@@ -15,7 +15,7 @@ uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 uv run python -m erp.mcp_server         # MCP server（stdio）
-uv run pytest                            # 全部测试（60 项）
+uv run pytest                            # 全部测试（65 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 
@@ -62,6 +62,7 @@ src/erp/seed.py              演示数据，全部走真实单据流
 - **uvicorn 不带 `--reload`**：改 Python 代码要重启；改模板会自动重载。
 - **停服务要杀进程树**：`.venv\Scripts\python.exe` 会再起一个 python 子进程，只杀父进程会留下孤儿占着 8710。用 `Get-CimInstance Win32_Process | ? CommandLine -like '*erp.main*'` 找到全部再杀。
 - **模型密钥**：只放环境变量或 `data/llm.json`（`data/` 已 gitignore）。不要把密钥写进代码、文档或提交。
+- **演示库**：`/demo` 每次请求用 SQLite backup 把主库复制到 `data/_demo/demo.db`，所有写操作只落副本；不要改成直接写主库，也不要在 reset 里 unlink 文件（Windows 会因句柄占用失败）。
 - **测试隔离**：测试用临时库（`conftest.py` 的 `demo_db`），不要指向 `data/erp.db`。
 
 ## 修改后的验收

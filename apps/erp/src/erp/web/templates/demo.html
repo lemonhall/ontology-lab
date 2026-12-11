@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+{% block title %}演示{% endblock %}
+{% block crumbs %}<span>演示</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Guided demo</div>
+    <h1>十分钟看懂：断供事件怎么被本体接住</h1>
+    <p class="subtle">脚本化演示，跑在数据库的临时副本上。退出后真实数据不变。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/m/scm.disruption">看真实事件</a>
+  </div>
+</div>
+
+<div class="demo-bar">
+  <div class="demo-progress"><div class="demo-progress-fill" id="progress"></div></div>
+  <div class="demo-meta">
+    <span id="step-label">准备开始</span>
+    <span class="badge badge-info">演示模式 · 不写真实库</span>
+  </div>
+</div>
+
+<div class="demo-layout">
+  <aside class="demo-steps" id="step-list"></aside>
+  <section class="demo-stage card" id="stage">
+    <p class="subtle">正在准备演示库…</p>
+  </section>
+</div>
+
+<div class="demo-controls">
+  <button class="btn" id="prev" type="button">上一步</button>
+  <button class="btn btn-primary" id="next" type="button">下一步</button>
+  <button class="btn" id="play" type="button">自动播放</button>
+  <button class="btn btn-ghost-danger" id="reset" type="button">重置演示</button>
+  <span class="subtle" id="hint">每步都会重置临时库并从第 1 步重放，保证结果一致。</span>
+</div>
+
+<script>
+const TOTAL = {{ total }};
+const TITLES = [
+  '开场', '看本体', '事件进入系统', '查供需', '评估影响', '读影响明细', '补单写回', '审计与人工确认',
+];
+let current = -1;
+let playing = false;
+let timer = null;
+
+const stage = document.getElementById('stage');
+const list = document.getElementById('step-list');
+const progress = document.getElementById('progress');
+const label = document.getElementById('step-label');
+const nextBtn = document.getElementById('next');
+const prevBtn = document.getElementById('prev');
+const playBtn = document.getElementById('play');
+
+TITLES.forEach((title, index) => {
+  const item = document.createElement('button');
+  item.className = 'demo-step';
+  item.type = 'button';
+  item.innerHTML = '<span class="demo-step-no">' + (index === 0 ? '·' : index) + '</span>' + title;
+  item.addEventListener('click', () => { stopAuto(); go(index); });
+  item.dataset.step = String(index);
+  list.appendChild(item);
+});
+
+function paint() {
+  document.querySelectorAll('.demo-step').forEach(el => {
+    el.classList.toggle('active', Number(el.dataset.step) === current);
+    el.classList.toggle('done', Number(el.dataset.step) < current);
+  });
+  progress.style.width = ((current / TOTAL) * 100) + '%';
+  label.textContent = current <= 0 ? '准备开始' : ('第 ' + current + ' / ' + TOTAL + ' 步');
+  prevBtn.disabled = current <= 0;
+  nextBtn.disabled = current >= TOTAL;
+}
+
+async function go(step) {
+  stage.innerHTML = '<p class="subtle">正在重放演示…</p>';
+  const response = await fetch('/demo/api/goto', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({step}),
+  });
+  const data = await response.json();
+  current = data.step;
+  stage.innerHTML = data.html;
+  paint();
+}
+
+function stopAuto() {
+  playing = false;
+  playBtn.textContent = '自动播放';
+  if (timer) { clearInterval(timer); timer = null; }
+}
+
+nextBtn.addEventListener('click', () => { stopAuto(); if (current < TOTAL) go(current + 1); });
+prevBtn.addEventListener('click', () => { stopAuto(); if (current > 0) go(current - 1); });
+playBtn.addEventListener('click', () => {
+  if (playing) { stopAuto(); return; }
+  playing = true;
+  playBtn.textContent = '暂停';
+  timer = setInterval(() => {
+    if (current >= TOTAL) { stopAuto(); return; }
+    go(current + 1);
+  }, 3500);
+});
+document.getElementById('reset').addEventListener('click', () => { stopAuto(); go(0); });
+
+go(0);
+</script>
+{% endblock %}
