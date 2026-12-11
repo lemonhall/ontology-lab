@@ -30,6 +30,8 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 
 ![MRP](docs/img/mrp.png)
 
+![助手与工具台](docs/img/chat.png)
+
 ## 为什么是本体优先
 
 每个业务实体先在本体层声明（字段、关系、枚举、状态机、约束），再由通用引擎生成数据表、表单、

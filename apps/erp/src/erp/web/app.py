@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from ..db import Database, from_env
-from . import api, crud, pages
+from . import api, chat, crud, pages
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -24,9 +24,11 @@ def create_app(db: Database | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.state.db = database
+    app.state.chats = {}
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     app.include_router(pages.router)
     app.include_router(crud.router)
     app.include_router(api.router)
+    app.include_router(chat.router)
     return app

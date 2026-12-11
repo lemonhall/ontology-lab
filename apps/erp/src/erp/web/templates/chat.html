@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% block title %}助手{% endblock %}
+{% block crumbs %}<span>助手</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Agent</div>
+    <h1>ERP 助手</h1>
+    <p class="subtle">模型只能通过工具读数据、执行动作；每个动作都走状态机校验、参数校验与审计。</p>
+  </div>
+</div>
+
+{% if not llm_enabled %}
+<div class="flash flash-err" style="margin:0 0 14px">
+  未配置模型：设置环境变量 <code>ERP_LLM_API_KEY</code>，或写入 <code>apps/erp/data/llm.json</code>
+  （<code>{"api_key": "...", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"}</code>）。
+  下面的工具台不需要模型，可以直接调用。
+</div>
+{% endif %}
+
+<div class="chat-layout">
+  <section class="card chat-card">
+    <div class="card-head">
+      <h2>对话</h2>
+      <span class="subtle">{% if llm_enabled %}{{ llm_model }}{% else %}未配置模型{% endif %}</span>
+    </div>
+    <div id="messages" class="messages">
+      <div class="msg msg-assistant">
+        你好。我可以查单据、读本体、执行动作。比如：「SO-2026-0005 现在什么状态？」「列出最近 5 张销售订单」「给 SO-2026-0004 打 9 折（先确认允许）」。
+      </div>
+    </div>
+    <div class="chat-input">
+      <textarea id="chat-text" rows="2" placeholder="问点什么，Enter 发送，Shift+Enter 换行"></textarea>
+      <button class="btn btn-primary" id="chat-send" type="button">发送</button>
+    </div>
+    <div class="chips">
+      <button class="chip" data-example="列出最近 5 张销售订单，带单号、客户和状态">最近销售订单</button>
+      <button class="chip" data-example="SO-2026-0005 现在是什么状态？有哪些动作可以做？">某订单状态</button>
+      <button class="chip" data-example="看一下销售订单这个实体有哪些字段和动作">本体结构</button>
+      <button class="chip" data-example="现在库存里齿轮箱 GB-100 还有多少？">查库存</button>
+    </div>
+  </section>
+
+  <section class="card tools-card">
+    <div class="card-head">
+      <h2>工具台</h2>
+      <span class="subtle">绕过模型，直接调工具</span>
+    </div>
+    <label class="mini-label" for="tool-name">工具</label>
+    <select id="tool-name" class="tool-select"></select>
+    <p id="tool-desc" class="subtle small"></p>
+    <label class="mini-label" for="tool-args">参数（JSON）</label>
+    <textarea id="tool-args" rows="5" class="mono">{}</textarea>
+    <button class="btn" id="tool-run" type="button">执行</button>
+    <pre id="tool-out" class="tool-out"></pre>
+  </section>
+</div>
+
+<script>
+const TOOLS = {{ tools|tojson }};
+const messagesEl = document.getElementById('messages');
+const textEl = document.getElementById('chat-text');
+const sendBtn = document.getElementById('chat-send');
+let busy = false;
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function addMessage(kind, text) {
+  const div = document.createElement('div');
+  div.className = 'msg msg-' + kind;
+  div.textContent = text;
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+  return div;
+}
+
+function addTrace(t) {
+  const div = document.createElement('div');
+  div.className = 'trace' + (t.ok ? '' : ' trace-err');
+  div.innerHTML =
+    '<span class="trace-tool">' + esc(t.tool) + '</span>' +
+    '<code>' + esc(JSON.stringify(t.args)) + '</code>' +
+    '<details><summary>结果</summary><pre>' + esc(JSON.stringify(t.result, null, 2)) + '</pre></details>';
+  messagesEl.appendChild(div);
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+async function send() {
+  const text = textEl.value.trim();
+  if (!text || busy) return;
+  addMessage('user', text);
+  textEl.value = '';
+  busy = true;
+  sendBtn.disabled = true;
+  const thinking = addMessage('assistant pending', '思考中…');
+  try {
+    const response = await fetch('/chat/api', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({message: text}),
+    });
+    const data = await response.json();
+    thinking.remove();
+    if (!response.ok) {
+      addMessage('error', data.error || '请求失败');
+    } else {
+      addMessage('assistant', data.reply);
+      (data.trace || []).forEach(addTrace);
+    }
+  } catch (err) {
+    thinking.remove();
+    addMessage('error', '请求失败：' + err);
+  } finally {
+    busy = false;
+    sendBtn.disabled = false;
+    textEl.focus();
+  }
+}
+
+sendBtn.addEventListener('click', send);
+textEl.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey) {
+    event.preventDefault();
+    send();
+  }
+});
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    textEl.value = chip.dataset.example;
+    textEl.focus();
+  });
+});
+
+const toolSelect = document.getElementById('tool-name');
+const toolDesc = document.getElementById('tool-desc');
+const toolArgs = document.getElementById('tool-args');
+const toolOut = document.getElementById('tool-out');
+TOOLS.forEach(tool => {
+  const option = document.createElement('option');
+  option.value = tool.name;
+  option.textContent = tool.name;
+  toolSelect.appendChild(option);
+});
+function showDesc() {
+  const tool = TOOLS.find(item => item.name === toolSelect.value);
+  toolDesc.textContent = tool ? tool.description : '';
+}
+toolSelect.addEventListener('change', showDesc);
+showDesc();
+
+document.getElementById('tool-run').addEventListener('click', async () => {
+  let args;
+  try {
+    args = JSON.parse(toolArgs.value || '{}');
+  } catch (err) {
+    toolOut.textContent = '参数不是合法 JSON：' + err;
+    return;
+  }
+  toolOut.textContent = '执行中…';
+  const response = await fetch('/tools/run', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: toolSelect.value, args}),
+  });
+  const data = await response.json();
+  toolOut.textContent = JSON.stringify(data, null, 2);
+});
+</script>
+{% endblock %}

@@ -31,6 +31,7 @@
         <a class="nav-item{% if request.url.path == '/reports' %} active{% endif %}" href="/reports">报表中心</a>
         <a class="nav-item{% if request.url.path.startswith('/reports/') %} active{% endif %}" href="/reports/sales">经营报表</a>
         <a class="nav-item{% if request.url.path == '/mrp' %} active{% endif %}" href="/mrp">MRP 运算</a>
+        <a class="nav-item{% if request.url.path == '/chat' %} active{% endif %}" href="/chat">助手</a>
         <a class="nav-item{% if request.url.path == '/ontology' %} active{% endif %}" href="/ontology">本体视图</a>
         <a class="nav-item" href="/api/docs" target="_blank">API 文档</a>
       </div>

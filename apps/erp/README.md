@@ -23,6 +23,8 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 - 库存无"库存表"：现有量 = 移动流水之和
 - 本体导出：`/ontology.json`、`/ontology.ttl`
 - Action 层：带参数、带状态前置的可执行动作，`/api/actions/*` 可发现、可调用、可审计
+- MCP server：`python -m erp.mcp_server`，七个工具，与页面/API 共用同一套校验与审计
+- 聊天界面 `/chat`：OpenAI 兼容模型 + function calling；未配置模型时右侧工具台仍可用
 - JSON API：`/api/{entity}`（列表/详情/创建/修改/删除/状态迁移）
 
 ## 目录
@@ -54,7 +56,34 @@ uv run pytest -q
 ```
 
 覆盖：本体完整性、编号/校验/公式/审计、销售到收款全链路、采购三单匹配、生产展开与完工、
-所有实体页面可渲染、API CRUD。
+所有实体页面可渲染、API CRUD、Action 层、MCP 协议、聊天工具循环。
+
+## MCP / 助手
+
+```powershell
+uv run python -m erp.mcp_server
+```
+
+在 MCP 客户端里注册（stdio）：
+
+```json
+{
+  "mcpServers": {
+    "ontology-lab-erp": {
+      "command": "E:\\development\\ontology-lab\\apps\\erp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "erp.mcp_server"],
+      "env": {"ERP_DB": "E:\\development\\ontology-lab\\apps\\erp\\data\\erp.db"}
+    }
+  }
+}
+```
+
+聊天界面在 `/chat`。配置模型（二选一）：
+
+- 环境变量：`ERP_LLM_API_KEY`、`ERP_LLM_BASE_URL`、`ERP_LLM_MODEL`
+- `data/llm.json`：`{"api_key": "...", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"}`
+
+`data/` 已被 gitignore，密钥不会进库。没有密钥时聊天会提示，但工具台可用。
 
 ## 注意
 

@@ -114,3 +114,40 @@ Action(
 
 界面自动渲染「其他操作」面板：参数按类型出控件（数字/下拉/日期/勾选），执行后回到详情页。
 两个端点同源：`/api/actions/*` 与页面共用 `service.apply_action`，不存在第二套写路径。
+
+## 9. Agent 表面：MCP + 聊天（2026-12-11 加入）
+
+同一份工具注册表（`src/erp/agent_tools.py`）同时服务三个调用方：
+
+| 调用方 | 入口 | 说明 |
+|---|---|---|
+| MCP server | `python -m erp.mcp_server` | stdio JSON-RPC，给 Claude Desktop / DSH 等客户端 |
+| 聊天界面 | `/chat` | OpenAI 兼容模型 + function calling |
+| 工具台 | `/chat` 右栏 | 绕过模型直接调工具，用于调试与演示 |
+
+七个工具：`list_entities`、`ontology_summary`、`describe_entity`、`search_objects`、
+`get_object`、`list_actions`、`run_action`。
+
+关键约束：工具调用最终落到 `service.apply_action`，所以**权限、状态机、参数校验、审计**
+与人类点按钮完全一致。agent 只能执行 `list_actions` 里 `enabled=true` 的动作。
+
+MCP 客户端配置示例：
+
+```json
+{
+  "mcpServers": {
+    "ontology-lab-erp": {
+      "command": "E:\\development\\ontology-lab\\apps\\erp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "erp.mcp_server"],
+      "env": {"ERP_DB": "E:\\development\\ontology-lab\\apps\\erp\\data\\erp.db"}
+    }
+  }
+}
+```
+
+聊天模型配置（二选一）：
+
+- 环境变量 `ERP_LLM_API_KEY`、`ERP_LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`ERP_LLM_MODEL`（默认 `deepseek-chat`）
+- `apps/erp/data/llm.json`：`{"api_key": "...", "base_url": "...", "model": "..."}`（`data/` 已被 gitignore，密钥不会进库）
+
+没有配置模型时，聊天页显示提示，工具台仍然可用。

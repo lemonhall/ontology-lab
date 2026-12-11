@@ -14,7 +14,8 @@ cd E:\development\ontology-lab\apps\erp
 uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
-uv run pytest                            # 全部测试（46 项）
+uv run python -m erp.mcp_server         # MCP server（stdio）
+uv run pytest                            # 全部测试（54 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 
@@ -29,6 +30,9 @@ src/erp/onto/enums.py        全局受控词表
 src/erp/onto/modules/*.py    11 个模块，只写声明，不写逻辑
 src/erp/engine/              生成层：动态 SQLAlchemy 模型、CRUD、校验、编号、审计、公式
 src/erp/flows/               运行层：跨单据过账（库存移动、凭证、状态联动）
+src/erp/agent_tools.py       agent 工具注册表（MCP / 聊天 / 工具台共用）
+src/erp/mcp_server.py        stdio MCP server
+src/erp/chat.py              聊天 agent 循环（OpenAI 兼容）
 src/erp/web/                 服务端渲染页面 + JSON API
 src/erp/seed.py              演示数据，全部走真实单据流
 ```
@@ -55,6 +59,8 @@ src/erp/seed.py              演示数据，全部走真实单据流
 - **子实体表单**：明细行的父引用字段标记为 `inline=True`，不会出现在表单里；新建时靠隐藏字段传入。`crud._form_values` 必须遍历全部 `stored_fields`，不能只遍历 `form_fields`。
 - **处理器注册**：`flows` 包必须在执行状态迁移前被导入。`service.apply_transition` 里有懒加载，别删。
 - **uvicorn 不带 `--reload`**：改 Python 代码要重启；改模板会自动重载。
+- **停服务要杀进程树**：`.venv\Scripts\python.exe` 会再起一个 python 子进程，只杀父进程会留下孤儿占着 8710。用 `Get-CimInstance Win32_Process | ? CommandLine -like '*erp.main*'` 找到全部再杀。
+- **模型密钥**：只放环境变量或 `data/llm.json`（`data/` 已 gitignore）。不要把密钥写进代码、文档或提交。
 - **测试隔离**：测试用临时库（`conftest.py` 的 `demo_db`），不要指向 `data/erp.db`。
 
 ## 修改后的验收
