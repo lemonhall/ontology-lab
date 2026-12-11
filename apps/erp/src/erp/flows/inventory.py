@@ -40,3 +40,13 @@ def count_post(ctx) -> None:
             lot_id=line.lot_id,
             note=f"盘点差异 {count.number}",
         )
+
+@handler("inventory.lot_block")
+def lot_block(ctx) -> dict:
+    lot = ctx.row
+    reason = str(ctx.param("reason") or "").strip()
+    if lot.status != "blocked":
+        lot.status = "blocked"
+    if reason:
+        lot.note = f"{lot.note or ''}｜冻结：{reason}".strip("｜")
+    return {"lot": lot.number, "status": "blocked", "reason": reason}

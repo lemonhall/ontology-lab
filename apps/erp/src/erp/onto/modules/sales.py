@@ -183,6 +183,7 @@ def register(reg) -> None:
             R("order_line_id", "订单行", "sales.order_line"),
             R("item_id", "物料", "mdm.item", required=True),
             Q("qty", "数量", required=True, default=0),
+            R("lot_id", "批次", "inv.lot", help="过账时按先进先出自动分配"),
             T("note", "备注"),
         ),
         constraints=("qty > 0",),

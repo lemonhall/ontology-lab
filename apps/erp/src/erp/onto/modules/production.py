@@ -58,6 +58,7 @@ def register(reg) -> None:
             R("warehouse_id", "产出仓库", "mdm.warehouse", required=True),
             M("standard_cost", "标准成本", default=0, readonly=True),
             M("actual_cost", "实际成本", default=0, readonly=True),
+            R("output_lot_id", "产出批次", "inv.lot", readonly=True),
             E("status", "状态", "prod_status", default="draft"),
             T("note", "备注"),
         ),

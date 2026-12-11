@@ -11,6 +11,7 @@ from ..engine import repo
 from ..engine.repo import OperationError
 from ..engine.service import handler
 from ..supply import available_to_promise, material_shortages, production_days
+from ..traceability import available_lots
 from .common import (
     ACCOUNTS, lines_of, post_journal, require_stock, stock_move, tax_rate,
 )
@@ -177,17 +178,41 @@ def delivery_post(ctx) -> None:
         item = ctx.get("mdm.item", line.item_id)
         order_line = ctx.get("sales.order_line", line.order_line_id)
         require_stock(ctx.session, line.item_id, delivery.warehouse_id, qty)
-        stock_move(
-            ctx,
-            date=delivery.delivery_date or date.today(),
-            kind="sales_out",
-            item_id=line.item_id,
-            warehouse_id=delivery.warehouse_id,
-            qty=-qty,
-            unit_cost=item.standard_cost if item else 0,
-            ref_type="sales.delivery",
-            ref_id=delivery.id,
-        )
+        remaining = qty
+        if item is not None and item.lot_controlled:
+            while remaining > 0:
+                candidates = available_lots(ctx.session, line.item_id, delivery.warehouse_id)
+                if not candidates:
+                    raise OperationError(f"{item.code} 没有可用批次")
+                lot, lot_qty = candidates[0]
+                take = min(remaining, lot_qty)
+                stock_move(
+                    ctx,
+                    date=delivery.delivery_date or date.today(),
+                    kind="sales_out",
+                    item_id=line.item_id,
+                    warehouse_id=delivery.warehouse_id,
+                    qty=-take,
+                    unit_cost=item.standard_cost,
+                    ref_type="sales.delivery",
+                    ref_id=delivery.id,
+                    lot_id=lot.id,
+                )
+                if not line.lot_id:
+                    line.lot_id = lot.id
+                remaining -= take
+        else:
+            stock_move(
+                ctx,
+                date=delivery.delivery_date or date.today(),
+                kind="sales_out",
+                item_id=line.item_id,
+                warehouse_id=delivery.warehouse_id,
+                qty=-qty,
+                unit_cost=item.standard_cost if item else 0,
+                ref_type="sales.delivery",
+                ref_id=delivery.id,
+            )
         if order_line is not None:
             order_line.shipped_qty = (order_line.shipped_qty or 0) + qty
             amount += qty * (order_line.unit_price or 0)

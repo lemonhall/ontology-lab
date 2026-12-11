@@ -189,10 +189,10 @@ class Seeder:
             ("RM-SEAL-35", "骨架油封 35×62×8", "component", "PCS", "NBR", "密封件", 3.2, 0, 200, 100, False),
             ("RM-BOLT-M8", "高强度螺栓 M8×30", "component", "PCS", "8.8 级", "标准件", 0.8, 0, 2000, 800, False),
             ("RM-PAINT-GY", "工业灰环氧漆", "consumable", "KG", "RAL7035", "辅料", 32, 0, 40, 20, False),
-            ("SF-HOUSING-100", "齿轮箱壳体 GB-100", "wip", "PCS", "精加工壳体", "半成品", 320, 0, 10, 5, False),
-            ("FG-GB-100", "齿轮箱 GB-100", "fg", "SET", "i=25 输入 1450rpm", "齿轮箱", 1250, 2350, 5, 3, False),
-            ("FG-RD-50", "减速机 RD-50", "fg", "SET", "i=40 输出 36rpm", "减速机", 860, 1680, 5, 3, False),
-            ("FG-FL-200", "法兰盘 FL-200", "fg", "PCS", "DN200 PN16", "法兰", 45, 96, 30, 20, False),
+            ("SF-HOUSING-100", "齿轮箱壳体 GB-100", "wip", "PCS", "精加工壳体", "半成品", 320, 0, 10, 5, True),
+            ("FG-GB-100", "齿轮箱 GB-100", "fg", "SET", "i=25 输入 1450rpm", "齿轮箱", 1250, 2350, 5, 3, True),
+            ("FG-RD-50", "减速机 RD-50", "fg", "SET", "i=40 输出 36rpm", "减速机", 860, 1680, 5, 3, True),
+            ("FG-FL-200", "法兰盘 FL-200", "fg", "PCS", "DN200 PN16", "法兰", 45, 96, 30, 20, True),
         ]
         for code, name, type_, uom, spec, category, cost, price, safety, reorder, lot in item_rows:
             items[code] = self.create(
@@ -465,6 +465,27 @@ class Seeder:
         )
         self.transition("scm.disruption", event, "submit")
 
+    def quality_complaint(self) -> None:
+        item = self.one("mdm.item", code="FG-GB-100")
+        lot = self.s.execute(
+            select(MODELS["inv.lot"]).where(MODELS["inv.lot"].item_id == item.id)
+            .order_by(MODELS["inv.lot"].created_at)
+        ).scalars().first()
+        delivery = self.s.execute(
+            select(MODELS["sales.delivery"]).order_by(MODELS["sales.delivery"].created_at)
+        ).scalars().first()
+        customer = self.one("mdm.customer", code="C-001")
+        ncr = self.create(
+            "qm.ncr", source="客户投诉", item_id=item.id,
+            lot_id=lot.id if lot else None,
+            customer_id=customer.id,
+            delivery_id=delivery.id if delivery else None,
+            qty=Decimal("2"), defect_code="D-11",
+            description="客户反馈齿轮箱运行异响，疑似装配质量问题",
+            disposition="pending", date=d(2), owner="马涛",
+        )
+        self.transition("qm.ncr", ncr, "submit")
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -549,6 +570,7 @@ def seed(session) -> None:
     seeder.transition("sales.quotation", quote, "send")
 
     seeder.supply_events()
+    seeder.quality_complaint()
 
     # Quality records
     receipt_line = repo.list_rows(

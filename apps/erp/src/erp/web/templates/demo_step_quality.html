@@ -1,0 +1,95 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>问题</strong><span>客户投诉一批货有异响。是装配问题，还是来料问题？</span></div>
+  <div class="demo-intro-item"><strong>要回答</strong><span>用了哪些批次、还发给了谁、库存还剩多少。</span></div>
+  <div class="demo-intro-item"><strong>动作</strong><span>追溯链路 → 冻结同批库存。</span></div>
+  <div class="demo-intro-item"><strong>安全</strong><span>演示库副本，真实批次不会被冻结。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ ncr.raw.number }}</div>
+  <dl class="props">
+    <div class="prop"><dt>来源</dt><dd>{{ ncr.display.source }}</dd></div>
+    <div class="prop"><dt>客户</dt><dd>{{ customer.name if customer else '—' }}</dd></div>
+    <div class="prop"><dt>物料</dt><dd>{{ ncr.display.item_id }}</dd></div>
+    <div class="prop"><dt>涉及批次</dt><dd>{{ ncr.display.lot_id or '—' }}</dd></div>
+    <div class="prop"><dt>发货单</dt><dd>{{ ncr.display.delivery_id or '—' }}</dd></div>
+    <div class="prop"><dt>数量</dt><dd>{{ ncr.display.qty }}</dd></div>
+    <div class="prop"><dt>缺陷代码</dt><dd>{{ ncr.display.defect_code }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ ncr.display.status }}</dd></div>
+  </dl>
+  <p class="small subtle" style="margin-top:10px">{{ ncr.raw.description }}</p>
+</div>
+
+{% elif step == 2 and trace %}
+<div class="demo-chain">
+  <div class="demo-chain-node"><span>成品批次</span><strong>{{ trace.lot.number }}</strong><small>{{ trace.lot.item }} · {{ trace.lot.status }}</small></div>
+  <div class="demo-chain-arrow">→</div>
+  <div class="demo-chain-node"><span>生产订单</span><strong>{{ trace.production.order if trace.production else '—' }}</strong><small>{{ trace.production.status if trace.production else '' }} · {{ trace.production.qty if trace.production else '' }}</small></div>
+  <div class="demo-chain-arrow">→</div>
+  <div class="demo-chain-node"><span>组件批次</span><strong>{{ trace.components|length }} 个</strong><small>领料时按先进先出分配</small></div>
+</div>
+<table class="grid compact" style="margin-top:14px">
+  <thead><tr><th>组件</th><th>组件批次</th><th class="num-col">用量</th><th>来源</th><th>供应商</th></tr></thead>
+  <tbody>
+    {% for row in trace.components %}
+    <tr>
+      <td>{{ row.item }}</td><td>{{ row.lot }}</td><td class="num-col">{{ '%0.1f'|format(row.qty) }}</td>
+      <td>{% if row.receipt %}{{ row.receipt }}{% elif row.production_order %}生产 {{ row.production_order }}{% else %}—{% endif %}</td>
+      <td>{{ row.supplier or '—' }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="empty">没有组件批次记录</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 3 and trace %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>在库剩余</span><strong>{{ '%0.0f'|format(trace.remaining) }}</strong></div>
+  <div class="demo-kpi"><span>同批客户</span><strong>{{ trace.deliveries|length }}</strong></div>
+  <div class="demo-kpi"><span>已发数量</span><strong>{{ '%0.0f'|format(trace.deliveries|sum(attribute='qty')) }}</strong></div>
+</div>
+<table class="grid compact">
+  <thead><tr><th>发货单</th><th>客户</th><th class="num-col">数量</th><th>日期</th></tr></thead>
+  <tbody>
+    {% for row in trace.deliveries %}
+    <tr><td>{{ row.delivery }}</td><td>{{ row.customer }}</td><td class="num-col">{{ '%0.0f'|format(row.qty) }}</td><td>{{ row.date }}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="empty">同批没有其他发货</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 4 and contain %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>批次</span><strong>{{ contain.lot }}</strong></div>
+  <div class="demo-kpi"><span>状态</span><strong>{{ contain.status }}</strong></div>
+  <div class="demo-kpi"><span>冻结后剩余</span><strong>{{ '%0.0f'|format(contain.remaining|float) }}</strong></div>
+</div>
+<p class="small subtle">冻结后，发货分配批次时会跳过它；同批已发客户需要业务侧通知与召回。</p>
+
+{% elif step == 5 %}
+<table class="grid compact">
+  <thead><tr><th>时间</th><th>操作人</th><th>动作</th></tr></thead>
+  <tbody>
+    {% for a in audit %}
+    <tr><td class="small">{{ a.at.strftime('%m-%d %H:%M') }}</td><td class="small">{{ a.actor }}</td><td class="small"><span class="badge badge-info">{{ a.action }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">演示结束。真实库里这批货仍可正常发货。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

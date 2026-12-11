@@ -10,6 +10,7 @@ from sqlalchemy import select
 from ..engine import repo
 from ..engine.repo import OperationError
 from ..engine.service import handler
+from ..traceability import available_lots
 from .common import ACCOUNTS, lines_of, post_journal, require_stock, stock_move
 
 
@@ -101,17 +102,39 @@ def order_complete(ctx) -> None:
             issue_warehouse = (item.default_warehouse_id if item and item.default_warehouse_id
                                else order.warehouse_id)
             require_stock(ctx.session, component.item_id, issue_warehouse, issue)
-            stock_move(
-                ctx,
-                date=order.start_date or date.today(),
-                kind="consumption",
-                item_id=component.item_id,
-                warehouse_id=issue_warehouse,
-                qty=-issue,
-                unit_cost=unit_cost,
-                ref_type="prod.order",
-                ref_id=order.id,
-            )
+            remaining = issue
+            if item is not None and item.lot_controlled:
+                while remaining > 0:
+                    candidates = available_lots(ctx.session, component.item_id, issue_warehouse)
+                    if not candidates:
+                        raise OperationError(f"{item.code} 没有可用批次")
+                    lot, lot_qty = candidates[0]
+                    take = min(remaining, lot_qty)
+                    stock_move(
+                        ctx,
+                        date=order.start_date or date.today(),
+                        kind="consumption",
+                        item_id=component.item_id,
+                        warehouse_id=issue_warehouse,
+                        qty=-take,
+                        unit_cost=unit_cost,
+                        ref_type="prod.order",
+                        ref_id=order.id,
+                        lot_id=lot.id,
+                    )
+                    remaining -= take
+            else:
+                stock_move(
+                    ctx,
+                    date=order.start_date or date.today(),
+                    kind="consumption",
+                    item_id=component.item_id,
+                    warehouse_id=issue_warehouse,
+                    qty=-issue,
+                    unit_cost=unit_cost,
+                    ref_type="prod.order",
+                    ref_id=order.id,
+                )
             component.qty_issued = Decimal(str(component.qty_issued or 0)) + issue
         material += Decimal(str(component.qty_required or 0)) * unit_cost
 
@@ -120,18 +143,31 @@ def order_complete(ctx) -> None:
     order.qty_completed = qty_done
     order.actual_cost = total
 
+    out_item = ctx.get("mdm.item", order.item_id)
+    out_lot = None
+    if out_item is not None and out_item.lot_controlled:
+        expiry = None
+        if out_item.shelf_life_days:
+            expiry = date.today() + timedelta(days=int(out_item.shelf_life_days))
+        out_lot = ctx.create(
+            "inv.lot", item_id=out_item.id, mfg_date=date.today(),
+            expiry_date=expiry, status="available",
+            note=f"生产订单 {order.number}",
+        )
+        order.output_lot_id = out_lot.id
+
     stock_move(
         ctx,
         date=order.due_date or date.today(),
         kind="production_in",
         item_id=order.item_id,
-        warehouse_id=((ctx.get("mdm.item", order.item_id).default_warehouse_id
-                       or order.warehouse_id)
-                      if ctx.get("mdm.item", order.item_id) is not None else order.warehouse_id),
+        warehouse_id=((out_item.default_warehouse_id or order.warehouse_id)
+                      if out_item is not None else order.warehouse_id),
         qty=qty_done,
         unit_cost=(total / qty_done) if qty_done else 0,
         ref_type="prod.order",
         ref_id=order.id,
+        lot_id=out_lot.id if out_lot else None,
     )
 
     entries = [(ACCOUNTS["fg"], total, 0)]

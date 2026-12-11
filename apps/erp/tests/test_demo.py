@@ -29,6 +29,7 @@ def test_each_scenario_renders_all_steps(client):
         "supply": {0: "断供", 3: "净缺口", 6: "草稿", 7: "审计"},
         "atp": {0: "急单", 2: "可承诺", 4: "承诺交期", 5: "审计"},
         "supplier": {0: "供应商", 2: "迟到", 4: "评分", 5: "审计"},
+        "quality": {0: "质量", 2: "组件批次", 3: "同批客户", 4: "冻结"},
     }
     for scenario, steps in expectations.items():
         page = client.get(f"/demo/{scenario}")
@@ -64,3 +65,17 @@ def test_demo_is_deterministic(client):
 def test_demo_shows_demo_agent(client):
     data = _goto(client, "supplier", 5)
     assert "demo-agent" in data["html"]
+
+
+def test_quality_containment_stays_in_demo(client):
+    ncr = next(row for row in client.get("/api/qm.ncr?per=50").json()["rows"]
+               if row["data"]["source"] == "客户投诉")
+    lot_id = ncr["data"]["lot_id"]
+    before = client.get(f"/api/inv.lot/{lot_id}").json()["data"]["status"]
+
+    data = _goto(client, "quality", 4)
+    assert "blocked" in data["html"]
+
+    after = client.get(f"/api/inv.lot/{lot_id}").json()["data"]["status"]
+    assert before == "available"
+    assert after == "available"

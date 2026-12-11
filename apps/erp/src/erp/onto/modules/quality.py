@@ -6,7 +6,9 @@ document via (ref_type, ref_id), which is the classic ERP polymorphism problem.
 
 from __future__ import annotations
 
-from ..model import B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition
+from ..model import (
+    Action, ActionParam, B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition,
+)
 
 MODULE_KEY = "quality"
 
@@ -50,6 +52,9 @@ def register(reg) -> None:
             S("number", "NCR 编号", max_len=32, readonly=True),
             S("source", "发现环节", max_len=40),
             R("item_id", "物料", "mdm.item", required=True),
+            R("lot_id", "涉及批次", "inv.lot"),
+            R("customer_id", "客户", "mdm.customer"),
+            R("delivery_id", "发货单", "sales.delivery"),
             Q("qty", "不合格数量", default=0),
             S("defect_code", "缺陷代码", max_len=20),
             T("description", "现象描述"),
@@ -67,5 +72,16 @@ def register(reg) -> None:
         transitions=(
             Transition("submit", "提交处理", "open", ("draft",), primary=True),
             Transition("close", "关闭", "closed", ("open",)),
+        ),
+        actions=(
+            Action(
+                "trace", "追溯批次链路", handler="quality.ncr_trace",
+                description="沿批次追溯：生产订单、组件批次、供应商、同批发货客户。",
+            ),
+            Action(
+                "contain", "围堵同批库存", handler="quality.ncr_contain",
+                description="冻结批次，统计同批已发客户与剩余库存。",
+                sources=("open",),
+            ),
         ),
     ))

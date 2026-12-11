@@ -5,13 +5,14 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from . import demo_atp, demo_supplier, demo_supply
+from . import demo_atp, demo_quality, demo_supplier, demo_supply
 from .db import Database
 
 SCENARIOS = {
     "supply": demo_supply,
     "atp": demo_atp,
     "supplier": demo_supplier,
+    "quality": demo_quality,
 }
 
 

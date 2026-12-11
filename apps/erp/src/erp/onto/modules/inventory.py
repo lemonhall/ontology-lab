@@ -7,7 +7,7 @@ ground truth for physical reality.
 
 from __future__ import annotations
 
-from ..model import B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition
+from ..model import Action, ActionParam, B, D, E, Entity, F, I, M, Q, R, S, T, State, Transition
 
 MODULE_KEY = "inventory"
 
@@ -48,6 +48,15 @@ def register(reg) -> None:
             S("supplier_lot", "供应商批次", max_len=40),
             E("status", "状态", "lot_status", default="available"),
             T("note", "备注"),
+        ),
+        actions=(
+            Action(
+                "block", "冻结批次", handler="inventory.lot_block",
+                description="把批次状态改为冻结，出库时会被排除。",
+                params=(
+                    ActionParam("reason", "冻结原因", type="str", required=False),
+                ),
+            ),
         ),
     ))
 
