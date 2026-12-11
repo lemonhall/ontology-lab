@@ -147,7 +147,23 @@ MCP 客户端配置示例：
 
 聊天模型配置（二选一）：
 
-- 环境变量 `ERP_LLM_API_KEY`、`ERP_LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`ERP_LLM_MODEL`（默认 `deepseek-chat`）
+- 环境变量 `ERP_LLM_API_KEY`（或 `DEEPSEEK_API_KEY`）、`ERP_LLM_BASE_URL`（默认 `https://api.deepseek.com/v1`）、`ERP_LLM_MODEL`（默认 `deepseek-chat`）
 - `apps/erp/data/llm.json`：`{"api_key": "...", "base_url": "...", "model": "..."}`（`data/` 已被 gitignore，密钥不会进库）
+
+写入 `data/llm.json` 时用不落 shell 历史的方式：
+
+```powershell
+cd apps/erp
+$secure = Read-Host -AsSecureString "API Key"
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+$key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+@{ api_key = $key; base_url = "https://api.deepseek.com/v1"; model = "deepseek-chat" } |
+  ConvertTo-Json | Set-Content data\llm.json -Encoding utf8
+Remove-Variable key, secure
+```
+
+配置每次请求重新读取，不需要重启服务。仓库另有 `scripts/check_secrets.py` 与
+`.git/hooks/pre-commit`，提交前扫描疑似密钥。
 
 没有配置模型时，聊天页显示提示，工具台仍然可用。

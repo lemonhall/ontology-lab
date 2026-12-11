@@ -68,6 +68,7 @@ src/erp/seed.py              演示数据，全部走真实单据流
 ```powershell
 uv run pytest -q
 uv run python -m erp.seed --reset
+python scripts/check_secrets.py
 ```
 
-两条都过，再声称完成。改 UI 时额外截图检查：`/`、`/m/sales.order/<id>`、`/ontology`、`/mrp`。
+三条都过，再声称完成。改 UI 时额外截图检查：`/`、`/m/sales.order/<id>`、`/ontology`、`/mrp`、`/chat`。

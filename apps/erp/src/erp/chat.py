@@ -50,7 +50,9 @@ def load_llm_config() -> LlmConfig:
     return LlmConfig(
         base_url=(os.environ.get("ERP_LLM_BASE_URL") or data.get("base_url")
                   or "https://api.deepseek.com/v1").rstrip("/"),
-        api_key=os.environ.get("ERP_LLM_API_KEY") or data.get("api_key") or "",
+        api_key=(os.environ.get("ERP_LLM_API_KEY")
+                 or os.environ.get("DEEPSEEK_API_KEY")
+                 or data.get("api_key") or ""),
         model=os.environ.get("ERP_LLM_MODEL") or data.get("model") or "deepseek-chat",
     )
 

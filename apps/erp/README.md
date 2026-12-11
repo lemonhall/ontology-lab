@@ -80,10 +80,26 @@ uv run python -m erp.mcp_server
 
 聊天界面在 `/chat`。配置模型（二选一）：
 
-- 环境变量：`ERP_LLM_API_KEY`、`ERP_LLM_BASE_URL`、`ERP_LLM_MODEL`
+- 环境变量：`ERP_LLM_API_KEY`（或 `DEEPSEEK_API_KEY`）、`ERP_LLM_BASE_URL`、`ERP_LLM_MODEL`
 - `data/llm.json`：`{"api_key": "...", "base_url": "https://api.deepseek.com/v1", "model": "deepseek-chat"}`
 
-`data/` 已被 gitignore，密钥不会进库。没有密钥时聊天会提示，但工具台可用。
+不要用 `Set-Content` 或命令行参数传 key，避免进 PowerShell 历史。用下面这段（输入不回显）：
+
+```powershell
+cd E:\development\ontology-lab\apps\erp
+$secure = Read-Host -AsSecureString "DeepSeek API Key"
+$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+$key = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
+[Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
+@{ api_key = $key; base_url = "https://api.deepseek.com/v1"; model = "deepseek-chat" } |
+  ConvertTo-Json | Set-Content data\llm.json -Encoding utf8
+Remove-Variable key, secure
+```
+
+`data/` 已被 gitignore，密钥不会进库；`.git/hooks/pre-commit` 会在提交前扫描密钥。
+配置后**不需要重启**，刷新 `/chat` 即可（配置每次请求重新读取）。
+
+没有密钥时聊天会提示，但工具台可用。
 
 ## 注意
 
