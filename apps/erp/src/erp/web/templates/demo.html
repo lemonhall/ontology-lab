@@ -95,13 +95,13 @@ async function go(step) {
 const SLOTS = [[0, 0], [1, 1], [2, 0], [3, 1], [4, 0]];
 
 function iso(gx, gy, z = 0) {
-  return {x: 580 + (gx - gy) * 118, y: 150 + (gx + gy) * 68 - z};
+  return {x: 450 + (gx - gy) * 96, y: 120 + (gx + gy) * 54 - z};
 }
 
 function boxSvg(node, active, index) {
   const [gx, gy] = SLOTS[index] || [index, 0];
   const p = iso(gx, gy);
-  const w = 78, d = 42, h = 64;
+  const w = 62, d = 34, h = 54;
   const top = `${p.x},${p.y - h - d} ${p.x + w},${p.y - h} ${p.x},${p.y - h + d} ${p.x - w},${p.y - h}`;
   const right = `${p.x},${p.y - h + d} ${p.x + w},${p.y - h} ${p.x + w},${p.y} ${p.x},${p.y + d}`;
   const left = `${p.x - w},${p.y - h} ${p.x},${p.y - h + d} ${p.x},${p.y + d} ${p.x - w},${p.y}`;
@@ -112,8 +112,20 @@ function boxSvg(node, active, index) {
     <polygon points="${left}" fill="${side2}"/>
     <polygon points="${right}" fill="${side}"/>
     <polygon points="${top}" fill="${fill}"/>
-    <text x="${p.x}" y="${p.y - h + 6}" text-anchor="middle" class="iso-label">${node.label}</text>
+    <g class="iso-glyph" transform="translate(${p.x},${p.y - h - 10})">${glyph(index)}</g>
+    <text x="${p.x}" y="${p.y - h + 14}" text-anchor="middle" class="iso-label">${node.label}</text>
   </g>`;
+}
+
+function glyph(kind) {
+  const paths = [
+    '<path d="M-9,6 L-9,-4 L-3,-4 L-3,0 L3,-4 L3,6 Z"/><path d="M-1,-4 L-1,-9 L3,-9 L3,-4"/>',
+    '<path d="M0,-8 L9,-3 L9,5 L0,10 L-9,5 L-9,-3 Z"/><path d="M0,-8 L0,1 M-9,-3 L0,1 L9,-3"/>',
+    '<circle cx="0" cy="1" r="4"/><path d="M0,-6 L0,-9 M0,8 L0,11 M-6,1 L-9,1 M6,1 L9,1"/>',
+    '<path d="M-7,-9 L4,-9 L8,-5 L8,9 L-7,9 Z"/><path d="M4,-9 L4,-5 L8,-5 M-4,-1 L5,-1 M-4,3 L5,3"/>',
+    '<circle cx="0" cy="-4" r="3"/><path d="M-7,8 C-7,2 7,2 7,8"/>',
+  ];
+  return paths[kind % paths.length];
 }
 
 function renderScene(scene) {
@@ -134,7 +146,7 @@ function renderScene(scene) {
   const from = byId[scene.from], to = byId[scene.to];
   const path = `M ${from.x} ${from.y - 112} Q ${(from.x + to.x) / 2} ${Math.min(from.y, to.y) - 120} ${to.x} ${to.y - 112}`;
 
-  host.innerHTML = `<div class="iso-stage"><svg viewBox="0 0 1160 540" class="iso-svg" role="img">
+  host.innerHTML = `<div class="iso-stage"><svg viewBox="0 0 900 360" class="iso-svg" role="img">
     <defs>
       <filter id="soft" x="-30%" y="-30%" width="160%" height="180%">
         <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.18"/>
@@ -146,7 +158,7 @@ function renderScene(scene) {
         <stop offset="0" stop-color="#f8fbff"/><stop offset="1" stop-color="#e6eef7"/>
       </linearGradient>
     </defs>
-    <rect x="0" y="0" width="1160" height="540" fill="url(#floor)"/>
+    <rect x="0" y="0" width="900" height="360" fill="url(#floor)"/>
     ${nodesGrid()}
     <g filter="url(#soft)">${links.replace(/class="iso-link"/g, 'class="iso-link" marker-end="url(#arrow)"')}</g>
     ${pathSvg(path)}
