@@ -226,3 +226,10 @@ def register(reg) -> None:
             Transition("close", "关闭", "closed", ("received",)),
         ),
     ))
+
+    reg.add(Entity(
+        key="doc.procurement_document", name="采购单据", module=MODULE_KEY, table="",
+        abstract=True, icon="📄",
+        description="请购、采购订单、收货的共同上位概念。",
+        fields=(),
+    ))

@@ -68,6 +68,8 @@ class Registry:
     def validate(self) -> None:
         tables: dict[str, str] = {}
         for e in self.entities.values():
+            if e.abstract:
+                continue
             if e.table in tables:
                 raise RegistryError(f"table {e.table} used by {tables[e.table]} and {e.key}")
             tables[e.table] = e.key
@@ -93,6 +95,20 @@ class Registry:
                         raise RegistryError(f"{e.key}.{f.name}: ref needs a target")
                     if f.ref not in self.entities:
                         raise RegistryError(f"{e.key}.{f.name}: unknown ref target {f.ref}")
+
+            if e.parent:
+                parent = self.entities.get(e.parent)
+                if parent is None:
+                    raise RegistryError(f"{e.key}: unknown parent {e.parent}")
+                if not parent.abstract:
+                    raise RegistryError(f"{e.key}: parent {e.parent} must be abstract")
+                seen = {e.key}
+                cursor = parent
+                while cursor is not None:
+                    if cursor.key in seen:
+                        raise RegistryError(f"{e.key}: parent cycle at {cursor.key}")
+                    seen.add(cursor.key)
+                    cursor = self.entities.get(cursor.parent) if cursor.parent else None
 
             if e.display and not e.label_fields and not e.field(e.display):
                 raise RegistryError(f"{e.key}: display field {e.display!r} missing")

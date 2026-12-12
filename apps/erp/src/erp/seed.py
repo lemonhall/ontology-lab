@@ -814,6 +814,18 @@ class Seeder:
                         field_name=field_name, kind=kind, params=params,
                         severity=severity, enabled=True)
 
+        cqs = [
+            ("CQ-01", "哪些客户受断供影响？", "mdm.customer,sales.order,mdm.bom_line", "断供影响", "/demo/supply", "answered", "演示里有完整链路"),
+            ("CQ-02", "这个批次流向了哪些客户？", "inv.lot,traceability,sales.delivery", "批次追溯", "/demo/quality", "answered", "追溯页可查"),
+            ("CQ-03", "付款早于交付的合同有哪些？", "contract.contract,contract.obligation", "合同时间线", "/demo/contract", "answered", "规则 + 证据"),
+            ("CQ-04", "某供应商断供会影响多少营收？", "mdm.supplier,mdm.bom_line,sales.order", "断供影响", "/demo/supply", "partial", "能算数量，营收影响还没算"),
+            ("CQ-05", "合同转让权是否覆盖全部客户？", "contract.right,mdm.customer", "转让权", "/demo/contract", "missing", "还没有客户级覆盖分析"),
+        ]
+        for code, question, entities, rules, demo, status, note in cqs:
+            self.create("meta.competency_question", code=code, question=question,
+                        entities=entities, rules=rules, demo=demo,
+                        status=status, note=note)
+
         snapshot = {e.key: [f.name for f in e.fields] for e in REGISTRY.entities.values()}
         self.create("meta.model_release", version=1, fingerprint=_fingerprint(),
                     summary=json.dumps(REGISTRY.summary(), ensure_ascii=False),
@@ -973,7 +985,9 @@ def main(argv: list[str]) -> int:
 
     with db.session() as session:
         counts = {}
-        for key in REGISTRY.entities:
+        for key, entity in REGISTRY.entities.items():
+            if entity.abstract:
+                continue
             model = MODELS[key]
             counts[key] = session.execute(
                 select(func.count()).select_from(model)
@@ -981,7 +995,7 @@ def main(argv: list[str]) -> int:
     total = sum(counts.values())
     print(f"完成：{len(counts)} 张业务表，共 {total} 条记录。")
     for module in REGISTRY.modules:
-        n = sum(counts[k] for k in module.entities)
+        n = sum(counts.get(k, 0) for k in module.entities)
         print(f"  {module.icon} {module.name}: {n} 条")
     return 0
 

@@ -140,7 +140,7 @@ def build_nav(session, user):
         entities = [
             REGISTRY.get(key) for key in module.entities
             # child entities are reached through their parent's detail page
-            if not any(f.inline for f in REGISTRY.get(key).fields)
+            if not REGISTRY.get(key).abstract and not any(f.inline for f in REGISTRY.get(key).fields)
         ]
         if entities:
             nav.append((module, entities))

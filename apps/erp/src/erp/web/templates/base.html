@@ -40,6 +40,7 @@
         <a class="nav-item{% if request.url.path.startswith('/contract') %} active{% endif %}" href="/contracts">合同体检</a>
         <a class="nav-item{% if request.url.path == '/whatif' %} active{% endif %}" href="/whatif">What-if</a>
         <a class="nav-item{% if request.url.path == '/graph' %} active{% endif %}" href="/graph">知识图谱</a>
+        <a class="nav-item{% if request.url.path == '/ontology/overview' %} active{% endif %}" href="/ontology/overview">本体总览</a>
         <a class="nav-item{% if request.url.path.startswith('/model') %} active{% endif %}" href="/model">模型工作台</a>
         <a class="nav-item{% if request.url.path == '/lineage' %} active{% endif %}" href="/lineage">数据血缘</a>
         <a class="nav-item{% if request.url.path == '/quality' %} active{% endif %}" href="/quality">数据质量</a>

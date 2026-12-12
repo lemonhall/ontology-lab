@@ -262,3 +262,10 @@ def register(reg) -> None:
             B("active", "启用", default=True),
         ),
     ))
+
+    reg.add(Entity(
+        key="party.business_partner", name="业务伙伴", module=MODULE_KEY, table="",
+        abstract=True, icon="🤝",
+        description="客户与供应商的共同上位概念：有编码、名称、税号、联系方式。",
+        fields=(),
+    ))

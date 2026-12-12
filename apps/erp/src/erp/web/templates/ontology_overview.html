@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}本体总览{% endblock %}
+{% block crumbs %}<span>本体总览</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Ontology</div>
+    <h1>本体总览</h1>
+    <p class="subtle">类目层次、关系语义、推理事实、本体体检、胜任力问题。</p>
+  </div>
+  <div class="page-actions">
+    <form method="post" action="/ontology/infer">
+      <button class="btn btn-primary" type="submit">重新推理</button>
+    </form>
+    <a class="btn" href="/graph">知识图谱</a>
+  </div>
+</div>
+
+<section class="card">
+  <h2>类目层次</h2>
+  <div class="split three">
+    {% for group in taxonomy %}
+    <div>
+      <h3>{{ group.root.name }} <code class="small">{{ group.root.key }}</code></h3>
+      <ul class="tight small">
+        {% for child in group.children %}
+        <li><code>{{ child.key }}</code> <span class="subtle">{{ child.name }}</span></li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>关系语义</h2>
+  <table class="grid compact">
+    <thead><tr><th>关系</th><th>逆向</th><th>传递</th><th>基数</th></tr></thead>
+    <tbody>
+      {% for row in relations %}
+      <tr>
+        <td class="small"><code>{{ row.entity.key }}.{{ row.field.name }}</code> → {{ row.field.ref }}</td>
+        <td class="small">{{ row.field.inverse or '—' }}</td>
+        <td class="small">{{ '是' if row.field.transitive else '—' }}</td>
+        <td class="small">{{ row.field.cardinality }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>推理事实（{{ total_facts }}）</h2>
+  <p class="small subtle">subClassOf 来自类目层次；has_order 等来自逆向关系；dependsOn 来自 BOM 传递闭包。</p>
+  <table class="grid compact">
+    <thead><tr><th>主体</th><th>谓词</th><th>客体</th><th>来源</th></tr></thead>
+    <tbody>
+      {% for fact in facts %}
+      <tr><td class="small"><code>{{ fact.subject }}</code></td><td class="small">{{ fact.predicate }}</td><td class="small"><code>{{ fact.object }}</code></td><td class="small">{{ fact.derived_by }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="empty">还没有推理事实，点“重新推理”</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>本体体检</h2>
+  {% for issue in issues %}
+  <div class="compliance" style="margin-bottom:8px">
+    <span class="badge badge-bad">{{ issue.kind }}</span>
+    <span class="small subtle">{{ issue.hint }}</span>
+    <ul class="tight small">{% for item in issue.rows %}<li><code>{{ item }}</code></li>{% endfor %}</ul>
+  </div>
+  {% else %}
+  <p class="small subtle">没有发现问题。</p>
+  {% endfor %}
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>胜任力问题</h2>
+  <table class="grid compact">
+    <thead><tr><th>编号</th><th>问题</th><th>依赖</th><th>演示</th><th>覆盖</th></tr></thead>
+    <tbody>
+      {% for q in questions %}
+      <tr>
+        <td class="small">{{ q.code }}</td>
+        <td>{{ q.question }}</td>
+        <td class="small">{{ q.entities or '—' }}</td>
+        <td class="small">{{ q.demo or '—' }}</td>
+        <td>{% if q.status == 'answered' %}<span class="badge badge-ok">能答</span>{% elif q.status == 'partial' %}<span class="badge">部分</span>{% else %}<span class="badge badge-bad">不能</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

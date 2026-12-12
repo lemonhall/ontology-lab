@@ -55,6 +55,9 @@ class Field:
     inline: bool = False          # child-of: rendered on the parent's detail page
     group: str = ""               # form section heading
     placeholder: str = ""
+    inverse: str = ""             # inverse relation name on the target entity
+    transitive: bool = False      # relation is transitive (e.g. BOM)
+    cardinality: str = "many_to_one"  # many_to_one | one_to_many | many_to_many
 
     # ---- declarations helpers -------------------------------------------
     @property
@@ -163,6 +166,7 @@ class Entity:
     external_states: tuple[str, ...] = ()
     sort: str = "-created_at"
     abstract: bool = False
+    parent: str | None = None
     search_fields: tuple[str, ...] = ()
     label_fields: tuple[str, ...] = ()   # overrides display when set
     constraints: tuple[str, ...] = ()    # boolean expressions that must hold

@@ -109,6 +109,8 @@ def register(reg) -> None:
             E("status", "状态", "finding_status", default="open"),
             D("found_at", "发现日期"),
             I("rule_version", "规则版本", default=1),
+            B("stale", "已失效", default=False,
+              help="规则发布新版本后，旧结论标记失效"),
         ),
         states=(State("open", "待处理", "warn"), State("closed", "已关闭", "ok")),
         initial_state="open",
@@ -243,6 +245,31 @@ def register(reg) -> None:
             I("total", "总行数", default=0),
             I("failed", "失败行数", default=0),
             T("sample", "样例"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.inference", name="推理事实", module=MODULE_KEY, table="meta_inference",
+        icon="🧠", display="predicate",
+        fields=(
+            S("subject", "主体", required=True, max_len=120),
+            S("predicate", "谓词", required=True, max_len=60),
+            S("object", "客体", required=True, max_len=120),
+            S("derived_by", "推导来源", max_len=60),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.competency_question", name="胜任力问题", module=MODULE_KEY,
+        table="meta_competency_question", icon="❓", display="question",
+        fields=(
+            S("code", "编号", required=True, unique=True, max_len=20),
+            S("question", "问题", required=True, max_len=200),
+            S("entities", "依赖实体", max_len=200),
+            S("rules", "依赖规则", max_len=200),
+            S("demo", "对应演示", max_len=80),
+            E("status", "覆盖", "cq_status", default="answered"),
+            T("note", "说明"),
         ),
     ))
 

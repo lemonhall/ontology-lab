@@ -254,6 +254,9 @@ ENUMS: tuple[EnumDef, ...] = (
         ("not_null", "非空"), ("unique", "唯一"), ("range", "范围"),
         ("regex", "正则"), ("enum", "枚举"),
     )),
+    EnumDef("cq_status", "问题覆盖", (
+        ("answered", "能答"), ("partial", "部分"), ("missing", "不能"),
+    )),
     EnumDef("lineage_kind", "血缘类型", (
         ("copied", "复制"), ("derived", "计算"), ("aggregated", "汇总"),
         ("reference", "引用"),

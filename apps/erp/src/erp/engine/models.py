@@ -96,7 +96,7 @@ def build_model(entity: Entity) -> type:
     return cls
 
 
-MODELS: dict[str, type] = {key: build_model(e) for key, e in REGISTRY.entities.items()}
+MODELS: dict[str, type] = {key: build_model(e) for key, e in REGISTRY.entities.items() if not e.abstract}
 
 
 def model(key: str) -> type:

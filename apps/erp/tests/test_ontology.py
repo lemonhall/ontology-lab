@@ -11,7 +11,7 @@ from erp.onto import REGISTRY
 def test_registry_is_valid():
     REGISTRY.validate()
     assert len(REGISTRY.modules) == 16
-    assert len(REGISTRY.entities) == 87
+    assert len(REGISTRY.entities) == 93
 
 
 def test_every_module_has_entities():
@@ -77,6 +77,9 @@ def test_display_and_label_fields_resolve():
 
 def test_every_entity_has_a_name_label_and_table():
     for entity in REGISTRY.entities.values():
+        if entity.abstract:
+            assert entity.name and entity.icon
+            continue
         assert entity.name and entity.table and entity.icon
         for f in entity.fields:
             assert f.name and f.label

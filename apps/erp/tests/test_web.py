@@ -16,19 +16,19 @@ def test_dashboard_and_static_pages(client):
 
 
 def test_every_entity_list_page_renders(client):
-    for key in REGISTRY.entities:
+    for key in [k for k, e in REGISTRY.entities.items() if not e.abstract]:
         response = client.get(f"/m/{key}")
         assert response.status_code == 200, key
 
 
 def test_every_entity_new_form_renders(client):
-    for key in REGISTRY.entities:
+    for key in [k for k, e in REGISTRY.entities.items() if not e.abstract]:
         response = client.get(f"/m/{key}/new")
         assert response.status_code == 200, key
 
 
 def test_every_entity_detail_page_renders(client):
-    for key in REGISTRY.entities:
+    for key in [k for k, e in REGISTRY.entities.items() if not e.abstract]:
         listing = client.get(f"/api/{key}?per=1").json()
         if not listing["rows"]:
             continue

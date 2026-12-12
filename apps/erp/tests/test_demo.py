@@ -35,6 +35,7 @@ def test_each_scenario_renders_all_steps(client):
         "contract": {0: "合同", 2: "条款", 4: "规则", 5: "体检"},
         "governance": {0: "证据", 2: "有效", 3: "Owner", 4: "候选区", 5: "发布"},
         "model": {1: "实体", 2: "落标", 3: "上游", 4: "版本", 5: "质量"},
+        "ontology": {1: "业务伙伴", 2: "逆向", 3: "孤立", 4: "能答"},
     }
     for scenario, steps in expectations.items():
         page = client.get(f"/demo/{scenario}")

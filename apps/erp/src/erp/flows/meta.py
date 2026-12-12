@@ -90,7 +90,15 @@ def rule_publish(ctx) -> dict:
         raise OperationError("只有规则 Owner 或管理员可以发布")
     rule.status = "published"
     rule.effective_from = rule.effective_from or date.today()
-    return {"rule": rule.name, "status": "published"}
+    old_version = rule.version or 1
+    rule.version = old_version + 1
+    Finding = MODELS["meta.finding"]
+    for finding in ctx.session.execute(
+        select(Finding).where(Finding.rule_id == rule.id,
+                              Finding.rule_version < rule.version)
+    ).scalars():
+        finding.stale = True
+    return {"rule": rule.name, "status": "published", "version": rule.version}
 
 
 @handler("meta.rule_retire")

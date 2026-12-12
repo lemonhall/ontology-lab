@@ -135,3 +135,10 @@ def register(reg) -> None:
             T("note", "备注"),
         ),
     ))
+
+    reg.add(Entity(
+        key="doc.financial_document", name="财务单据", module=MODULE_KEY, table="",
+        abstract=True, icon="📄",
+        description="凭证等财务单据的上位概念。",
+        fields=(),
+    ))

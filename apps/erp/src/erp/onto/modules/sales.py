@@ -266,3 +266,10 @@ def register(reg) -> None:
             Transition("close", "关闭", "closed", ("received",)),
         ),
     ))
+
+    reg.add(Entity(
+        key="doc.sales_document", name="销售单据", module=MODULE_KEY, table="",
+        abstract=True, icon="📄",
+        description="报价、订单、发货、发票、退货的共同上位概念。",
+        fields=(),
+    ))

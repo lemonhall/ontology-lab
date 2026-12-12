@@ -58,7 +58,7 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 
 ## 5. 已经形式化了什么
 
-- **类与属性**：87 个类、759 个属性、134 条对象属性。
+- **类与属性**：93 个类（含 4 个抽象上位类）、771 个属性、134 条对象属性。
 - **受控词表**：66 个枚举，跨模块共用（`doc_status`、`item_type`…）。
 - **状态机**：26 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
@@ -434,3 +434,14 @@ P2：
 - `/quality`：`meta.quality_rule` 非空/唯一/范围/正则/枚举，运行写 `meta.quality_result`；按实体剖析空值/去重/范围。
 
 截图：[模型工作台](img/model.png) · [血缘](img/lineage.png) · [质量](img/quality.png) · [演示](img/demo-model.png)。
+
+## 21. 本体层（2026-12-12 加入）
+
+- 抽象上位类：`party.business_partner`、`doc.sales_document`、`doc.procurement_document`、`doc.financial_document`；
+- 关系语义：`inverse`、`transitive`、`cardinality`；
+- 推理：`inference.py` 物化 subClassOf、逆向关系、BOM 传递闭包到 `meta.inference`；
+- 体检：孤立实体、有类无实例、未标注字段、引用环；
+- 胜任力问题：`meta.competency_question`，状态 answered/partial/missing；
+- 真值维护：规则发布新版本时，旧 finding 标 `stale`。
+
+截图：[本体总览](img/ontology-overview.png)。
