@@ -20,6 +20,7 @@ from ..onto import REGISTRY
 from ..onto.model import Action, Entity
 from . import repo
 from ..standards import enforce as enforce_standards
+from ..permissions import can_write
 from .audit import write_audit
 from .models import MODELS
 from .repo import OperationError, ValidationError
@@ -173,6 +174,7 @@ def apply_transition(session, key: str, ident: str, event: str, actor: str = "sy
     replay = _replay(session, request_id)
     if replay is not None:
         return replay
+    _assert_can_write(session, actor, key, ident)
     entity = REGISTRY.get(key)
     row = repo.get_or_raise(session, key, ident)
     current = getattr(row, "status", None)
@@ -260,6 +262,7 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
     replay = _replay(session, request_id)
     if replay is not None:
         return replay
+    _assert_can_write(session, actor, key, ident)
     entity = REGISTRY.get(key)
     row = repo.get_or_raise(session, key, ident)
     current = getattr(row, "status", None)
@@ -337,6 +340,25 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
             "label": action.label, "result": result}
 
 
+def _actor_user(session, actor: str):
+    User = repo.MODELS.get("auth.user")
+    if User is None or not actor:
+        return None
+    from sqlalchemy import or_, select as _select
+    return session.execute(
+        _select(User).where(or_(User.username == actor, User.display_name == actor))
+    ).scalars().first()
+
+
+def _assert_can_write(session, actor: str, key: str, ident: str) -> None:
+    row = repo.get(session, key, ident)
+    user = _actor_user(session, actor)
+    if row is None or user is None:
+        return
+    if not can_write(session, user, key, row):
+        raise OperationError("无权操作该记录")
+
+
 def create_object(session, key: str, data: dict, actor: str = "system"):
     """Plain data entry, recorded like an action but without business rules."""
     enforce_standards(session, key, data)
@@ -353,6 +375,7 @@ def create_object(session, key: str, data: dict, actor: str = "system"):
 def update_object(session, key: str, ident: str, data: dict, actor: str = "system"):
     """Plain edit, recorded with a before/after diff."""
     enforce_standards(session, key, data)
+    _assert_can_write(session, actor, key, ident)
     before = _snapshot(session, key, ident)
     row = repo.update(session, key, ident, data, actor)
     after = _snapshot(session, key, ident)

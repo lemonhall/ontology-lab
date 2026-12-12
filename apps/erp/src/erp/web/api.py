@@ -160,14 +160,14 @@ async def api_validate_action(key: str, ident: str, name: str, request: Request,
 
 @router.post("/actions/{key}/{ident}/{name}")
 async def api_run_action(key: str, ident: str, name: str, request: Request,
-                         session=Depends(db_session)):
+                         session=Depends(db_session), user=Depends(current_user)):
     entity = _entity_or_404(key)
     if repo.get(session, key, ident) is None:
         raise HTTPException(status_code=404, detail="not found")
     payload = await _json_body(request)
     request_id = payload.pop("_request_id", None)
     confirmed = bool(payload.pop("_confirmed", False))
-    actor = payload.pop("_actor", "api")
+    actor = payload.pop("_actor", user.username)
     try:
         result = service.apply_action(session, key, ident, name, payload, actor,
                                       request_id=request_id, confirmed=confirmed)
@@ -217,7 +217,8 @@ def api_stock(session=Depends(db_session)):
 
 
 @router.post("/{key}")
-async def api_create(key: str, request: Request, session=Depends(db_session)):
+async def api_create(key: str, request: Request, session=Depends(db_session),
+                     user=Depends(current_user)):
     entity = _entity_or_404(key)
     try:
         payload = await request.json()
@@ -226,7 +227,7 @@ async def api_create(key: str, request: Request, session=Depends(db_session)):
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="body must be a JSON object")
     try:
-        obj = service.create_object(session, key, payload, "api")
+        obj = service.create_object(session, key, payload, user.username)
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)
     except OperationError as exc:
@@ -257,7 +258,7 @@ async def api_update(key: str, ident: str, request: Request,
     except Exception:
         raise HTTPException(status_code=400, detail="body must be JSON")
     try:
-        service.update_object(session, key, ident, payload, "api")
+        service.update_object(session, key, ident, payload, user.username)
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)
     except OperationError as exc:
