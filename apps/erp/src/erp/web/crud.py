@@ -71,8 +71,7 @@ def _enforce_standards(session, key: str, data: dict) -> None:
         if std.kind == "naming" and std.pattern:
             if not re.fullmatch(std.pattern, str(value)):
                 raise ValidationError({name: f"不符合标准 {std.code}：{std.pattern}"})
-        if std.kind == "required":
-            raise ValidationError({name: f"{entity.field(name).label if entity.field(name) else name} 为标准必填字段"})
+
 
 
 def _form_values(entity, form) -> dict:

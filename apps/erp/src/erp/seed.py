@@ -770,7 +770,7 @@ class Seeder:
         standards = [
             ("PII-NAME", "个人信息-姓名", "custom", "", "str", "姓名、手机、邮箱等个人信息"),
             ("MONEY", "金额字段", "type", "money", "money", "金额必须用 money 类型"),
-            ("CODE", "编码命名", "naming", "^[a-z][a-z0-9_]*$", "str", "编码使用小写下划线"),
+            ("CODE", "编码命名", "naming", "^[A-Za-z0-9][A-Za-z0-9_-]*$", "str", "编码只允许字母、数字、下划线、短横线"),
             ("REQUIRED", "必填字段", "required", "", "", "关键字段必须 required"),
         ]
         for code, name, kind, pattern, applies, desc in standards:
