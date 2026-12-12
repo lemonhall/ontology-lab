@@ -256,14 +256,14 @@ class Seeder:
         ])
 
         customers = {}
-        for code, name, type_, term, credit, sales in [
-            ("C-001", "陕西重工机械集团", "company", "NET30", 500000, "李明"),
-            ("C-002", "西安煤矿机械厂", "company", "NET60", 300000, "李明"),
-            ("C-003", "郑州中原传动设备", "dealer", "NET30", 200000, "李明"),
-            ("C-004", "兰州石化装备", "oem", "NET60", 800000, "李明"),
+        for code, name, type_, term, credit, sales, tier in [
+            ("C-001", "陕西重工机械集团", "company", "NET30", 500000, "李明", "key"),
+            ("C-002", "西安煤矿机械厂", "company", "NET60", 300000, "李明", "key"),
+            ("C-003", "郑州中原传动设备", "dealer", "NET30", 200000, "李明", "normal"),
+            ("C-004", "兰州石化装备", "oem", "NET60", 800000, "李明", "small"),
         ]:
             customers[code] = self.create(
-                "mdm.customer", code=code, name=name, type=type_, tax_id=f"9161{code[-3:]}000000XX",
+                "mdm.customer", code=code, name=name, type=type_, tier=tier, tax_id=f"9161{code[-3:]}000000XX",
                 contact="张经理", phone="139 0000 0000", email=f"{code.lower()}@customer.example",
                 address="西安市雁塔区", currency="CNY",
                 payment_term_id=self.ids[f"pt_{term.lower()}"], credit_limit=credit,
@@ -559,6 +559,12 @@ class Seeder:
             severity="normal", owner="马涛", opened_at=d(1), sla_due=d(-5),
         )
         self.transition("crm.ticket", normal, "start")
+
+        smoking = self.create(
+            "crm.ticket", customer_id=self.ids["cust_C-002"],
+            subject="设备冒烟", description="客户反馈减速机冒烟，已紧急停机，等待处理",
+            severity="normal", opened_at=date.today(), sla_due=TODAY + timedelta(days=1),
+        )
 
         resolved = self.create(
             "crm.ticket", customer_id=self.ids["cust_C-003"],

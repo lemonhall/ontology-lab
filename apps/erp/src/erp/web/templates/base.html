@@ -33,6 +33,7 @@
         <a class="nav-item{% if request.url.path == '/mrp' %} active{% endif %}" href="/mrp">MRP 运算</a>
         <a class="nav-item{% if request.url.path == '/crm' %} active{% endif %}" href="/crm">CRM 看板</a>
         <a class="nav-item{% if request.url.path.startswith('/crm/customer') %} active{% endif %}" href="/crm/customers">客户 360</a>
+        <a class="nav-item{% if request.url.path == '/crm/triage' %} active{% endif %}" href="/crm/triage">工单分诊</a>
         <a class="nav-item{% if request.url.path == '/chat' %} active{% endif %}" href="/chat">助手</a>
         <a class="nav-item{% if request.url.path == '/demo' %} active{% endif %}" href="/demo">演示</a>
         <a class="nav-item{% if request.url.path == '/ontology' %} active{% endif %}" href="/ontology">本体视图</a>

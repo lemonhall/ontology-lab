@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}工单分诊{% endblock %}
+{% block crumbs %}<a href="/crm">CRM 看板</a><span class="sep">/</span><span>工单分诊</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Service triage</div>
+    <h1>工单分诊</h1>
+    <p class="subtle">按关键词、客户等级、历史工单和 SLA 推断严重度；只升不降，采纳后写回工单。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/m/crm.ticket">全部工单</a>
+  </div>
+</div>
+
+<table class="grid">
+  <thead>
+    <tr>
+      <th>工单</th><th>客户</th><th>主题</th><th>当前</th><th>建议</th><th>建议处理人</th><th>依据</th><th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a href="/m/crm.ticket/{{ row.ticket.id }}">{{ row.ticket.number }}</a></td>
+      <td>{{ customers[row.ticket.customer_id].name if row.ticket.customer_id in customers else '—' }}</td>
+      <td>{{ row.ticket.subject }}</td>
+      <td><span class="badge">{{ row.ticket.severity }}</span></td>
+      <td>
+        {% if row.raised %}<span class="badge badge-bad">→ {{ row.suggestion.severity }}</span>
+        {% else %}<span class="badge badge-ok">{{ row.suggestion.severity }}</span>{% endif %}
+      </td>
+      <td>{{ row.suggestion.owner }}</td>
+      <td class="small subtle">{{ row.suggestion.reasons|join('；') }}</td>
+      <td>
+        <form method="post" action="/m/crm.ticket/{{ row.ticket.id }}/a/apply_triage">
+          <button class="btn btn-sm {% if row.raised %}btn-primary{% endif %}" type="submit">采纳</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="empty">没有待分诊的工单</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

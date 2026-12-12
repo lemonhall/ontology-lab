@@ -214,6 +214,9 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("ticket_severity", "工单严重度", (
         ("low", "低"), ("normal", "中"), ("high", "高"), ("urgent", "紧急"),
     )),
+    EnumDef("customer_tier", "客户等级", (
+        ("key", "重点客户"), ("normal", "普通"), ("small", "小客户"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

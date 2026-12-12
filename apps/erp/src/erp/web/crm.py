@@ -109,3 +109,25 @@ def customer_detail(customer_id: str, request: Request,
         return render(request, session, "error.html", status_code=404,
                       code=404, message="客户不存在")
     return render(request, session, "crm_customer.html", **customer_360(session, customer))
+
+
+@router.get("/crm/triage")
+def triage_inbox(request: Request, session=Depends(db_session), user=Depends(current_user)):
+    from ..triage import LEVELS, triage_ticket
+    Ticket = MODELS["crm.ticket"]
+    tickets = list(session.execute(
+        select(Ticket).where(Ticket.status.in_(("new", "in_progress")))
+        .order_by(Ticket.opened_at.asc())
+    ).scalars())
+    rows = []
+    for ticket in tickets:
+        suggestion = triage_ticket(session, ticket)
+        rows.append({
+            "ticket": ticket,
+            "suggestion": suggestion,
+            "raised": suggestion["score"] > LEVELS.index(ticket.severity),
+        })
+    rows.sort(key=lambda row: row["suggestion"]["score"], reverse=True)
+    Customer = MODELS["mdm.customer"]
+    customers = {c.id: c for c in session.execute(select(Customer)).scalars()}
+    return render(request, session, "crm_triage.html", rows=rows, customers=customers)

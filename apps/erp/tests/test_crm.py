@@ -123,3 +123,34 @@ def test_customer_create_lead_and_activity(client):
     )
     assert activity.status_code == 200, activity.text
     assert activity.json()["result"]["subject"] == "催收电话"
+
+def _smoking_ticket(client):
+    tickets = client.get("/api/crm.ticket?per=50").json()["rows"]
+    return next(t for t in tickets if t["data"]["subject"] == "设备冒烟")
+
+
+def test_triage_suggests_urgent(client):
+    ticket = _smoking_ticket(client)
+    response = client.post(f"/api/actions/crm.ticket/{ticket['id']}/triage")
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    assert result["severity"] == "urgent"
+    assert any("紧急关键词" in reason for reason in result["reasons"])
+    assert result["owner"] == "马涛"
+
+
+def test_apply_triage_writes_back(client):
+    ticket = _smoking_ticket(client)
+    response = client.post(f"/api/actions/crm.ticket/{ticket['id']}/apply_triage")
+    assert response.status_code == 200, response.text
+    result = response.json()["result"]
+    refreshed = client.get(f"/api/crm.ticket/{ticket['id']}").json()
+    assert refreshed["data"]["severity"] == "urgent"
+    assert refreshed["data"]["owner"] == result["applied_owner"]
+
+
+def test_triage_page_renders(client):
+    response = client.get("/crm/triage")
+    assert response.status_code == 200
+    assert "设备冒烟" in response.text
+    assert "建议处理人" in response.text

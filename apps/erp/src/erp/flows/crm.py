@@ -138,3 +138,22 @@ def customer_create_activity(ctx) -> dict:
         owner=customer.salesperson or "",
     )
     return {"activity_id": activity.id, "subject": activity.subject}
+
+@handler("crm.ticket_triage")
+def ticket_triage(ctx) -> dict:
+    from ..triage import triage_ticket
+    return triage_ticket(ctx.session, ctx.row)
+
+
+@handler("crm.ticket_apply_triage")
+def ticket_apply_triage(ctx) -> dict:
+    from ..triage import LEVELS, triage_ticket
+    result = triage_ticket(ctx.session, ctx.row)
+    if LEVELS.index(result["severity"]) > LEVELS.index(ctx.row.severity):
+        ctx.row.severity = result["severity"]
+    ctx.row.owner = result["owner"]
+    return {
+        **result,
+        "applied_severity": ctx.row.severity,
+        "applied_owner": ctx.row.owner,
+    }

@@ -187,6 +187,7 @@ def register(reg) -> None:
             S("code", "客户编码", required=True, unique=True, max_len=20, searchable=True),
             S("name", "客户名称", required=True, max_len=80, searchable=True),
             E("type", "类型", "customer_type", default="company"),
+            E("tier", "客户等级", "customer_tier", default="normal"),
             S("tax_id", "税号", max_len=40),
             S("contact", "联系人", max_len=40),
             S("phone", "电话", max_len=30),

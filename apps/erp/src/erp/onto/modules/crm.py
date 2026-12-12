@@ -154,4 +154,11 @@ def register(reg) -> None:
                        handler="crm.ticket_resolve"),
             Transition("close", "关闭", "closed", ("resolved",)),
         ),
+        actions=(
+            Action("triage", "分诊建议", handler="crm.ticket_triage",
+                   description="按关键词、客户等级、历史工单和 SLA 给出严重度与处理人建议。"),
+            Action("apply_triage", "采纳分诊", handler="crm.ticket_apply_triage",
+                   description="把分诊建议写回工单的严重度与处理人；只升不降。",
+                   sources=("new", "in_progress")),
+        ),
     ))
