@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+from sqlalchemy import or_
+
 from sqlalchemy import select
 
 from ..engine.models import MODELS
@@ -58,3 +60,62 @@ def run_rule(ctx) -> dict:
         created += 1
     rule.last_run = date.today()
     return {"rule": rule.name, "hits": len(hits), "created": created}
+
+
+def _can_manage(ctx, owner_id) -> bool:
+    actor = ctx.actor
+    if actor in ("system", "seed"):
+        return True
+    User = MODELS["auth.user"]
+    user = ctx.session.execute(
+        select(User).where(or_(User.username == actor, User.display_name == actor))
+    ).scalars().first()
+    if user is None:
+        return False
+    Role = MODELS["auth.role"]
+    role = ctx.session.get(Role, user.role_id) if user.role_id else None
+    if role is not None and role.permissions and "*" in str(role.permissions).split(","):
+        return True
+    return user.id == owner_id
+
+
+@handler("meta.rule_publish")
+def rule_publish(ctx) -> dict:
+    rule = ctx.row
+    if rule.status != "draft":
+        raise OperationError("只有草稿规则可以发布")
+    if not _can_manage(ctx, rule.owner_id):
+        raise OperationError("只有规则 Owner 或管理员可以发布")
+    rule.status = "published"
+    rule.effective_from = rule.effective_from or date.today()
+    return {"rule": rule.name, "status": "published"}
+
+
+@handler("meta.rule_retire")
+def rule_retire(ctx) -> dict:
+    rule = ctx.row
+    if not _can_manage(ctx, rule.owner_id):
+        raise OperationError("只有规则 Owner 或管理员可以停用")
+    rule.status = "retired"
+    return {"rule": rule.name, "status": "retired"}
+
+
+@handler("meta.term_publish")
+def term_publish(ctx) -> dict:
+    term = ctx.row
+    if term.status == "published":
+        raise OperationError("术语已经是发布状态")
+    if not _can_manage(ctx, term.owner_id):
+        raise OperationError("只有术语 Owner 或管理员可以发布")
+    term.status = "published"
+    term.effective_from = term.effective_from or date.today()
+    return {"term": term.name, "status": "published"}
+
+
+@handler("meta.term_retire")
+def term_retire(ctx) -> dict:
+    term = ctx.row
+    if not _can_manage(ctx, term.owner_id):
+        raise OperationError("只有术语 Owner 或管理员可以停用")
+    term.status = "retired"
+    return {"term": term.name, "status": "retired"}

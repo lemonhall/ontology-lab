@@ -40,9 +40,18 @@
           <td><span class="badge">{{ rule.status or 'published' }}</span></td>
           <td class="small">{{ rule.last_run or '—' }}</td>
           <td>
-            <form method="post" action="/reasoning/run/{{ rule.id }}">
+            <form method="post" action="/reasoning/run/{{ rule.id }}" style="display:inline">
               <button class="btn btn-sm" type="submit">运行</button>
             </form>
+            {% if rule.status == 'draft' %}
+            <form method="post" action="/reasoning/rule/{{ rule.id }}/publish" style="display:inline">
+              <button class="btn btn-sm btn-primary" type="submit">发布</button>
+            </form>
+            {% elif rule.status == 'published' %}
+            <form method="post" action="/reasoning/rule/{{ rule.id }}/retire" style="display:inline">
+              <button class="btn btn-sm" type="submit">停用</button>
+            </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}

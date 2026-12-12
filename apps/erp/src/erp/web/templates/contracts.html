@@ -10,6 +10,12 @@
   </div>
 </div>
 
+<form method="get" action="/contracts" class="filters" style="margin-bottom:12px">
+  <input type="date" name="as_of" value="{{ as_of }}">
+  <button class="btn" type="submit">按生效日期看</button>
+  {% if as_of %}<span class="small subtle">只看 {{ as_of }} 有效的合同</span>{% endif %}
+</form>
+
 <table class="grid">
   <thead><tr><th>合同</th><th>对方</th><th class="num-col">金额</th><th>状态</th><th class="num-col">风险</th><th></th></tr></thead>
   <tbody>

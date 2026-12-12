@@ -35,6 +35,12 @@ def register(reg) -> None:
             D("effective_from", "生效日期"),
             D("effective_to", "失效日期"),
         ),
+        actions=(
+            Action("publish", "发布术语", handler="meta.term_publish",
+                   description="草稿转已发布；只有 Owner 或管理员可以操作。"),
+            Action("retire", "停用术语", handler="meta.term_retire",
+                   description="已发布转停用；只有 Owner 或管理员可以操作。"),
+        ),
     ))
 
     reg.add(Entity(
@@ -52,6 +58,12 @@ def register(reg) -> None:
             E("status", "状态", "rule_status", default="published"),
             D("effective_from", "生效日期"),
             D("effective_to", "失效日期"),
+        ),
+        actions=(
+            Action("publish", "发布术语", handler="meta.term_publish",
+                   description="草稿转已发布；只有 Owner 或管理员可以操作。"),
+            Action("retire", "停用术语", handler="meta.term_retire",
+                   description="已发布转停用；只有 Owner 或管理员可以操作。"),
         ),
     ))
 
@@ -77,6 +89,10 @@ def register(reg) -> None:
         actions=(
             Action("run", "运行规则", handler="meta.run_rule",
                    description="对主体实体的所有对象求值，命中则生成推断结果。"),
+            Action("publish", "发布规则", handler="meta.rule_publish",
+                   description="草稿转已发布；只有 Owner 或管理员可以操作。"),
+            Action("retire", "停用规则", handler="meta.rule_retire",
+                   description="已发布转停用；只有 Owner 或管理员可以操作。"),
         ),
     ))
 

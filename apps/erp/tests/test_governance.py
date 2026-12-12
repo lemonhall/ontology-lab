@@ -59,3 +59,18 @@ def test_as_of_filters_rules(client):
     assert name not in now_page.text
     future_page = client.get("/reasoning?as_of=2099-06-01")
     assert name in future_page.text
+
+def test_owner_can_publish_draft_rule(client):
+    rules = client.get("/api/meta.rule?per=100").json()["rows"]
+    draft = next(r for r in rules if r["status"] == "draft"
+                 and r["data"]["name"].startswith("合同：草稿"))
+    blocked = client.post(f"/api/actions/meta.rule/{draft['id']}/run")
+    assert blocked.status_code == 400
+
+    published = client.post(f"/api/actions/meta.rule/{draft['id']}/publish",
+                            json={"_actor": "admin"})
+    assert published.status_code == 200, published.text
+    assert client.get(f"/api/meta.rule/{draft['id']}").json()["status"] == "published"
+
+    ran = client.post(f"/api/actions/meta.rule/{draft['id']}/run")
+    assert ran.status_code == 200

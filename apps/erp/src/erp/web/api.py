@@ -167,8 +167,9 @@ async def api_run_action(key: str, ident: str, name: str, request: Request,
     payload = await _json_body(request)
     request_id = payload.pop("_request_id", None)
     confirmed = bool(payload.pop("_confirmed", False))
+    actor = payload.pop("_actor", "api")
     try:
-        result = service.apply_action(session, key, ident, name, payload, "api",
+        result = service.apply_action(session, key, ident, name, payload, actor,
                                       request_id=request_id, confirmed=confirmed)
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)

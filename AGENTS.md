@@ -15,7 +15,7 @@ uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 uv run python -m erp.mcp_server         # MCP server（stdio）
-uv run pytest                            # 全部测试（108 项）
+uv run pytest                            # 全部测试（109 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 

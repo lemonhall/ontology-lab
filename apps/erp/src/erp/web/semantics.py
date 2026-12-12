@@ -78,3 +78,31 @@ def reasoning_run(rule_id: str, session=Depends(db_session), user=Depends(curren
     service.apply_action(session, "meta.rule", rule_id, "run", "web")
     session.commit()
     return RedirectResponse("/reasoning", status_code=303)
+
+
+@router.post("/reasoning/rule/{rule_id}/publish")
+def rule_publish(rule_id: str, session=Depends(db_session), user=Depends(current_user)):
+    service.apply_action(session, "meta.rule", rule_id, "publish", {}, user.username)
+    session.commit()
+    return RedirectResponse("/reasoning", status_code=303)
+
+
+@router.post("/reasoning/rule/{rule_id}/retire")
+def rule_retire(rule_id: str, session=Depends(db_session), user=Depends(current_user)):
+    service.apply_action(session, "meta.rule", rule_id, "retire", {}, user.username)
+    session.commit()
+    return RedirectResponse("/reasoning", status_code=303)
+
+
+@router.post("/semantics/term/{term_id}/publish")
+def term_publish(term_id: str, session=Depends(db_session), user=Depends(current_user)):
+    service.apply_action(session, "meta.term", term_id, "publish", {}, user.username)
+    session.commit()
+    return RedirectResponse("/semantics", status_code=303)
+
+
+@router.post("/semantics/term/{term_id}/retire")
+def term_retire(term_id: str, session=Depends(db_session), user=Depends(current_user)):
+    service.apply_action(session, "meta.term", term_id, "retire", {}, user.username)
+    session.commit()
+    return RedirectResponse("/semantics", status_code=303)

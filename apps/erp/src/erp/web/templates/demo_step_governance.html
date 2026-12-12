@@ -1,0 +1,67 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>证据</strong><span>结论要能指到原文，否则没法解释。</span></div>
+  <div class="demo-intro-item"><strong>时间</strong><span>按当时有效的规则看当时的数据。</span></div>
+  <div class="demo-intro-item"><strong>Owner</strong><span>一个词、一条规则，得有人说了算。</span></div>
+  <div class="demo-intro-item"><strong>候选区</strong><span>自动生成的东西先当草稿，不能直接跑。</span></div>
+</div>
+<p class="small subtle">这四样对应润和白皮书里的原则；每一步下面的说明就是文档。</p>
+
+{% elif step == 1 and finding %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ finding.number }}</div>
+  <p class="small">{{ finding.message }}</p>
+</div>
+<table class="grid compact" style="margin-top:12px">
+  <thead><tr><th>来源</th><th>定位</th><th>摘录</th></tr></thead>
+  <tbody>
+    {% for ev in evidence %}
+    <tr><td class="small">{{ ev.source_type }}</td><td>{{ ev.locator }}</td><td class="small">{{ ev.excerpt }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 2 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>今天有效</span><strong>{{ active_today|length }} 份</strong></div>
+  <div class="demo-kpi"><span>{{ future }} 有效</span><strong>{{ active_future|length }} 份</strong></div>
+</div>
+<p class="small subtle">合同有生效日与到期日；换一个日期，清单就变。SQL 里就是一个区间过滤。</p>
+
+{% elif step == 3 and draft %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ draft.name }}</div>
+  <dl class="props">
+    <div class="prop"><dt>状态</dt><dd>{{ draft.status }}</dd></div>
+    <div class="prop"><dt>Owner</dt><dd>{{ users.get(draft.owner_id, '未指定') }}</dd></div>
+    <div class="prop"><dt>生效日</dt><dd>{{ draft.effective_from or '—' }}</dd></div>
+    <div class="prop"><dt>版本</dt><dd>v{{ draft.version }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 4 %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>尝试运行</span><strong>{{ draft.status }}</strong></div>
+  <div class="demo-kpi"><span>结果</span><strong>被拒绝</strong></div>
+</div>
+<p class="small" style="margin-top:8px"><span class="badge badge-bad">拒绝原因</span> {{ run_error }}</p>
+
+{% elif step == 5 %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>发布后状态</span><strong>{{ run_result.status if run_result else '—' }}</strong></div>
+  <div class="demo-kpi"><span>新结论</span><strong>{{ run_result.result.created if run_result else '—' }} 条</strong></div>
+</div>
+<p class="small subtle">同一份规则：草稿时只能看，发布后才能跑。Owner 校验在 handler 里，不在按钮上。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

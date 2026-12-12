@@ -752,6 +752,12 @@ class Seeder:
                         message=message, severity=severity, enabled=True,
                         owner_id=admin.id if admin else None, status="published",
                         effective_from=TODAY - timedelta(days=30))
+        self.create("meta.rule", name="合同：草稿规则（待发布）",
+                    subject="contract.contract",
+                    condition="has_clause('confidentiality') and has_clause('transfer')",
+                    message="保密与转让条款组合待评估", severity="normal",
+                    enabled=True, owner_id=admin.id if admin else None,
+                    status="draft", effective_from=TODAY)
         try:
             service.apply_action(self.s, "contract.contract", contract.id, "review", "seed")
         except Exception:

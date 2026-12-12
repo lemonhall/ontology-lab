@@ -87,6 +87,23 @@ def _contract_evidence(session, row, expression: str) -> list[dict]:
     return out
 
 
+def _generic_evidence(rule, row) -> list[dict]:
+    """Fallback evidence: the object itself, with a compact field excerpt."""
+    label = getattr(row, "number", None) or getattr(row, "code", None) or row.id[:8]
+    parts = []
+    for name in ("name", "subject", "status", "severity", "due_date", "sla_due"):
+        value = getattr(row, name, None)
+        if value not in (None, ""):
+            parts.append(f"{name}={value}")
+    return [{
+        "source_type": rule.subject,
+        "source_id": row.id,
+        "locator": str(label),
+        "excerpt": ", ".join(parts)[:120] or str(label),
+        "confidence": 100,
+    }]
+
+
 def _make_helpers(session, row):
     def related(entity_key: str, fk_field: str):
         model = MODELS.get(entity_key)
@@ -198,10 +215,14 @@ def evaluate(session, rule) -> list[dict]:
         if not matched:
             continue
         label = getattr(row, "number", None) or getattr(row, "code", None) or row.id[:8]
+        evidence = (
+            _contract_evidence(session, row, expression)
+            if rule.subject == "contract.contract"
+            else _generic_evidence(rule, row)
+        )
         hits.append({
             "object_id": row.id,
             "message": f"{rule.message}（{label}）",
-            "evidence": _contract_evidence(session, row, expression)
-            if rule.subject == "contract.contract" else [],
+            "evidence": evidence,
         })
     return hits

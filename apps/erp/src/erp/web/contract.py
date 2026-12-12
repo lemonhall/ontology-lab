@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import date
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
@@ -15,10 +17,21 @@ router = APIRouter()
 
 
 @router.get("/contracts")
-def contract_list(request: Request, session=Depends(db_session), user=Depends(current_user)):
+def contract_list(request: Request, as_of: str = "",
+                  session=Depends(db_session), user=Depends(current_user)):
     Contract = MODELS["contract.contract"]
     Finding = MODELS["meta.finding"]
+    try:
+        day = date.fromisoformat(as_of) if as_of else None
+    except ValueError:
+        day = None
     contracts = list(session.execute(select(Contract)).scalars())
+    if day is not None:
+        contracts = [
+            c for c in contracts
+            if (not c.effective_date or c.effective_date <= day)
+            and (not c.expiry_date or c.expiry_date >= day)
+        ]
     findings = list(session.execute(
         select(Finding).where(Finding.status == "open")
     ).scalars())
@@ -26,7 +39,8 @@ def contract_list(request: Request, session=Depends(db_session), user=Depends(cu
     for finding in findings:
         by_object.setdefault(finding.object_id, []).append(finding)
     return render(request, session, "contracts.html",
-                  contracts=contracts, by_object=by_object)
+                  contracts=contracts, by_object=by_object,
+                  as_of=day.isoformat() if day else "")
 
 
 @router.get("/contracts/{contract_id}")
