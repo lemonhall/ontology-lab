@@ -1,3 +1,38 @@
+
+<div class="contract-figure">
+  <div class="contract-paper">
+    <div class="contract-paper-head">
+      <b>{{ contract.raw.number }}</b>
+      <span>{{ contract.raw.title }}</span>
+    </div>
+    {% for clause in clauses %}
+    <div class="clause-row">
+      <span class="clause-no">第{{ clause.clause_no }}条</span>
+      <span class="clause-type">{{ clause.type }}</span>
+      <span class="clause-text">{{ clause.text[:52] }}{% if clause.text|length > 52 %}…{% endif %}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="contract-verdicts">
+    {% if findings %}
+      {% for finding in findings %}
+      <div class="verdict-card">
+        <div class="verdict-title">{{ finding.message }}</div>
+        <div class="verdict-evidence">
+          {% for ev in evidence_by_finding.get(finding.id, []) %}
+          <span class="badge">{{ ev.locator }}</span>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="verdict-title">三条规则待跑</div>
+      <ul class="tight small">
+        {% for rule in rules %}<li>{{ rule.name }}</li>{% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+</div>
 <div class="demo-head">
   <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
   <h2>{{ title }}</h2>

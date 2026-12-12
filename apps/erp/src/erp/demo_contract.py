@@ -47,6 +47,7 @@ def goto(session, step: int) -> dict:
 
     review = None
     findings = []
+    evidence_by_finding = {}
     if step >= 5:
         review = service.apply_action(
             session, "contract.contract", contract.id, "review", "demo-agent",
@@ -56,6 +57,11 @@ def goto(session, step: int) -> dict:
                 Finding.object_id == contract.id, Finding.status == "open",
             )
         ).scalars())
+        Evidence = MODELS["meta.evidence"]
+        for finding in findings:
+            evidence_by_finding[finding.id] = list(session.execute(
+                select(Evidence).where(Evidence.subject_id == finding.id)
+            ).scalars())
 
     payload = {
         "step": step, "total": TOTAL, "title": "", "lead": "",
@@ -63,6 +69,7 @@ def goto(session, step: int) -> dict:
         "contract": repo.view(REGISTRY.get("contract.contract"), contract, refs),
         "clauses": clauses, "obligations": obligations, "rights": rights,
         "rules": rules, "review": review, "findings": findings,
+        "evidence_by_finding": evidence_by_finding,
     }
 
     if step == 0:

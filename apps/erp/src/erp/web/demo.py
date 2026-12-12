@@ -55,7 +55,7 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
     demo_db = _demo_db(request)
     data = goto(request.app.state.db, demo_db, key, step)
     figures = None
-    if key != "supply":
+    if key not in ("supply", "contract"):
         with demo_db.session() as figure_session:
             figures = figure_for(figure_session, key, data["step"])
     html = templates.env.get_template(f"demo_step_{key}.html").render(**data)
