@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}治理看板{% endblock %}
+{% block crumbs %}<span>治理看板</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Governance</div>
+    <h1>治理看板</h1>
+    <p class="subtle">覆盖率、落标问题、质量通过率、未关闭结论、孤立实体。</p>
+  </div>
+</div>
+
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>字段标注覆盖</span><strong>{{ '%.1f'|format(coverage) }}%</strong></div>
+  <div class="demo-kpi"><span>已标注 / 总字段</span><strong>{{ annotated }} / {{ fields_total }}</strong></div>
+  <div class="demo-kpi"><span>标准数</span><strong>{{ standards }}</strong></div>
+  <div class="demo-kpi"><span>质量通过</span><strong>{{ quality_passed }} / {{ quality_total }}</strong></div>
+  <div class="demo-kpi"><span>未关闭结论</span><strong>{{ open_findings }}</strong></div>
+  <div class="demo-kpi"><span>失效结论</span><strong>{{ stale }}</strong></div>
+</div>
+
+<section class="card" style="margin-top:16px">
+  <h2>落标问题（{{ violations|length }}）</h2>
+  <ul class="tight small">
+    {% for item in violations %}<li><code>{{ item }}</code></li>{% else %}<li class="subtle">没有类型不符的落标</li>{% endfor %}
+  </ul>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>孤立实体（{{ orphans|length }}）</h2>
+  <ul class="tight small">
+    {% for item in orphans %}<li><code>{{ item }}</code></li>{% else %}<li class="subtle">没有孤立实体</li>{% endfor %}
+  </ul>
+</section>
+{% endblock %}
