@@ -145,5 +145,6 @@
 - 远行科技官网、2025 年年度报告
 - Datablau 官网、公开演示材料（2026-03、2026-05、2026-10）
 - 上述 GitHub 仓库与 Valliance 对 Helix Foundry 的评测
+- 六个仓库的精读复盘：[../reviews/2026-12-12-open-source-refs-review.md](../reviews/2026-12-12-open-source-refs-review.md)
 
 再次说明：以上均为公开信息与个人理解，不构成任何建议。

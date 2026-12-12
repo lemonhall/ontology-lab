@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SKIP_DIRS = {".git", ".venv", "data", "__pycache__", "node_modules", ".pytest_cache"}
+SKIP_DIRS = {".git", ".venv", "data", "__pycache__", "node_modules", ".pytest_cache", "refs"}
 SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".db", ".db-wal", ".db-shm", ".pdf", ".zip"}
 
 PATTERNS = [
