@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}合同体检{% endblock %}
+{% block crumbs %}<span>合同体检</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Contract ontology</div>
+    <h1>合同体检</h1>
+    <p class="subtle">把合同拆成条款、义务、权利；三条规则分别查冲突、时间线、转让权。</p>
+  </div>
+</div>
+
+<table class="grid">
+  <thead><tr><th>合同</th><th>对方</th><th class="num-col">金额</th><th>状态</th><th class="num-col">风险</th><th></th></tr></thead>
+  <tbody>
+    {% for c in contracts %}
+    <tr>
+      <td><a href="/contracts/{{ c.id }}">{{ c.number }} · {{ c.title }}</a></td>
+      <td>{{ c.counterparty or '—' }}</td>
+      <td class="num-col">¥{{ c.amount|money }}</td>
+      <td>{{ c.status }}</td>
+      <td class="num-col">{{ by_object.get(c.id, [])|length }}</td>
+      <td><a class="btn btn-sm" href="/contracts/{{ c.id }}">打开</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">还没有合同</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

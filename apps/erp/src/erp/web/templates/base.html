@@ -37,6 +37,7 @@
         <a class="nav-item{% if request.url.path == '/mes' %} active{% endif %}" href="/mes">MES 看板</a>
         <a class="nav-item{% if request.url.path == '/semantics' %} active{% endif %}" href="/semantics">语义层</a>
         <a class="nav-item{% if request.url.path == '/reasoning' %} active{% endif %}" href="/reasoning">推理机</a>
+        <a class="nav-item{% if request.url.path.startswith('/contract') %} active{% endif %}" href="/contracts">合同体检</a>
         <a class="nav-item{% if request.url.path == '/chat' %} active{% endif %}" href="/chat">助手</a>
         <a class="nav-item{% if request.url.path == '/demo' %} active{% endif %}" href="/demo">演示</a>
         <a class="nav-item{% if request.url.path == '/ontology' %} active{% endif %}" href="/ontology">本体视图</a>

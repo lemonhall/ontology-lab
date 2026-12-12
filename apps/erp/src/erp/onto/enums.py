@@ -234,6 +234,33 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("finding_status", "推断状态", (
         ("open", "待处理"), ("closed", "已关闭"),
     )),
+
+    # ---- contract --------------------------------------------------------
+    EnumDef("contract_direction", "合同方向", (
+        ("sales", "销售合同"), ("purchase", "采购合同"),
+    )),
+    EnumDef("contract_status", "合同状态", (
+        ("draft", "草稿"), ("active", "生效"), ("closed", "结束"),
+    )),
+    EnumDef("clause_type", "条款类型", (
+        ("confidentiality", "保密"), ("ip_license", "知识产权授权"),
+        ("payment", "付款"), ("delivery", "交付"), ("transfer", "转让"),
+        ("termination", "终止"), ("liability", "责任"), ("other", "其他"),
+    )),
+    EnumDef("obligation_party", "义务方", (
+        ("us", "我方"), ("them", "对方"),
+    )),
+    EnumDef("obligation_kind", "义务类型", (
+        ("payment", "付款"), ("delivery", "交付"), ("notice", "通知"),
+        ("confidentiality", "保密"),
+    )),
+    EnumDef("obligation_status", "义务状态", (
+        ("pending", "待履行"), ("done", "已履行"), ("overdue", "已逾期"),
+    )),
+    EnumDef("right_kind", "权利类型", (
+        ("transfer", "转让"), ("termination", "终止"),
+        ("audit", "审计"), ("sublicense", "再许可"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

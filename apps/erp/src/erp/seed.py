@@ -684,6 +684,60 @@ class Seeder:
             except Exception:
                 pass
 
+    def contracts(self) -> None:
+        delivery_due = TODAY + timedelta(days=20)
+        payment_due = TODAY + timedelta(days=10)
+        contract = self.create(
+            "contract.contract", title="西安煤矿减速机年度供货合同",
+            counterparty="西安煤矿机械厂", direction="sales", status="active",
+            signed_date=TODAY - timedelta(days=30),
+            effective_date=TODAY - timedelta(days=30),
+            expiry_date=TODAY + timedelta(days=335),
+            amount=Decimal("1200000"), owner="李明",
+        )
+        clauses = [
+            (1, "confidentiality", "未经对方书面同意，任何一方不得向第三方披露本合同及履行过程中知悉的商业秘密。"),
+            (2, "ip_license", "甲方授予乙方在全球范围内不可撤销的再许可权利，乙方可自行决定再许可对象。"),
+            (3, "payment", "合同生效后 10 日内支付合同总额的 50%。"),
+            (4, "delivery", "乙方应于 2027 年 1 月 15 日前完成全部交付。"),
+            (5, "transfer", "乙方有权在未通知甲方的情况下转让本合同项下的全部权利义务。"),
+        ]
+        for no, kind, text in clauses:
+            self.create("contract.clause", contract_id=contract.id, clause_no=no,
+                        type=kind, text=text)
+        delivery = self.create(
+            "contract.obligation", contract_id=contract.id, party="them",
+            kind="delivery", due_date=delivery_due, status="pending",
+        )
+        self.create(
+            "contract.obligation", contract_id=contract.id, party="us",
+            kind="payment", due_date=payment_due, precondition_id=delivery.id,
+            status="pending",
+        )
+        self.create("contract.right", contract_id=contract.id, party="them",
+                    kind="transfer", allowed=True, requires_notice=False)
+        self.create("contract.right", contract_id=contract.id, party="us",
+                    kind="audit", allowed=True, requires_notice=True)
+
+        rules = [
+            ("合同：保密与再许可冲突", "contract.contract",
+             "has_clause('confidentiality') and has_clause('ip_license') and clause_contains('ip_license', '再许可')",
+             "保密条款与知识产权再许可条款冲突", "high"),
+            ("合同：付款早于交付", "contract.contract",
+             "obligation_due('payment') and obligation_due('delivery') and obligation_due('payment') < obligation_due('delivery')",
+             "付款义务早于交付义务", "high"),
+            ("合同：未通知即可转让", "contract.contract",
+             "right_allows('transfer', 'them') and not right_requires_notice('transfer', 'them')",
+             "对方可在未通知情况下转让合同", "high"),
+        ]
+        for name, subject, condition, message, severity in rules:
+            self.create("meta.rule", name=name, subject=subject, condition=condition,
+                        message=message, severity=severity, enabled=True)
+        try:
+            service.apply_action(self.s, "contract.contract", contract.id, "review", "seed")
+        except Exception:
+            pass
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -804,6 +858,7 @@ def seed(session) -> None:
     seeder.operations()
     seeder.mes()
     seeder.semantics()
+    seeder.contracts()
 
     # An approval waiting for a human.
     seeder.create(

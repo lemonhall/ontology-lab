@@ -1,0 +1,78 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>问题</strong><span>合同里有没有自相矛盾的条款？</span></div>
+  <div class="demo-intro-item"><strong>问题</strong><span>付款是不是早于交付？</span></div>
+  <div class="demo-intro-item"><strong>问题</strong><span>对方能不能不通知就转让？</span></div>
+  <div class="demo-intro-item"><strong>做法</strong><span>条款/义务/权利变对象，规则做体检。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ contract.raw.number }}</div>
+  <dl class="props">
+    <div class="prop"><dt>合同名称</dt><dd>{{ contract.raw.title }}</dd></div>
+    <div class="prop"><dt>对方</dt><dd>{{ contract.display.counterparty or '—' }}</dd></div>
+    <div class="prop"><dt>金额</dt><dd>{{ contract.display.amount }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ contract.display.status }}</dd></div>
+    <div class="prop"><dt>生效</dt><dd>{{ contract.display.effective_date or '—' }}</dd></div>
+    <div class="prop"><dt>到期</dt><dd>{{ contract.display.expiry_date or '—' }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 2 %}
+<table class="grid compact">
+  <thead><tr><th>#</th><th>类型</th><th>原文</th></tr></thead>
+  <tbody>
+    {% for clause in clauses %}
+    <tr><td>{{ clause.clause_no }}</td><td>{{ clause.type }}</td><td class="small">{{ clause.text }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 3 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>付款义务</span><strong>{{ obligations[1].due_date if obligations|length > 1 else '—' }}</strong></div>
+  <div class="demo-kpi"><span>交付义务</span><strong>{{ obligations[0].due_date if obligations else '—' }}</strong></div>
+  <div class="demo-kpi"><span>权利义务</span><strong>{{ rights|length }}</strong></div>
+</div>
+<table class="grid compact">
+  <thead><tr><th>义务</th><th>义务方</th><th>履行日</th><th>前置</th></tr></thead>
+  <tbody>
+    {% for ob in obligations %}
+    <tr><td>{{ ob.kind }}</td><td>{{ ob.party }}</td><td>{{ ob.due_date or '—' }}</td><td>{{ '有' if ob.precondition_id else '—' }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 4 %}
+{% for rule in rules %}
+<div class="suggestion">
+  <div class="suggestion-head"><strong>{{ rule.name }}</strong><span class="badge badge-bad">{{ rule.severity }}</span></div>
+  <code class="small">{{ rule.condition }}</code>
+</div>
+{% endfor %}
+<p class="small subtle">三条规则分别读条款、义务、权利——这就是本体把法律关系拆细之后的用处。</p>
+
+{% elif step == 5 %}
+{% for finding in findings %}
+<div class="suggestion">
+  <div class="suggestion-head"><strong>{{ finding.message }}</strong><span class="badge badge-bad">{{ finding.severity }}</span></div>
+  <p class="small subtle">{{ finding.number }} · {{ finding.found_at }}</p>
+</div>
+{% else %}
+<p class="subtle">没有风险。</p>
+{% endfor %}
+<p class="small subtle">演示结束。合同本身没有被修改，只是被读了一遍。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

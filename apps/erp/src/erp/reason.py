@@ -63,9 +63,53 @@ def _make_helpers(session, row):
             total += float(getattr(obj, value_field, 0) or 0)
         return total
 
+    def _clauses():
+        Clause = MODELS["contract.clause"]
+        return list(session.execute(
+            select(Clause).where(Clause.contract_id == row.id)
+        ).scalars())
+
+    def has_clause(kind: str) -> bool:
+        return any(c.type == kind for c in _clauses())
+
+    def clause_contains(kind: str, text: str) -> bool:
+        return any(c.type == kind and text in (c.text or "") for c in _clauses())
+
+    def obligation_due(kind: str):
+        Obligation = MODELS["contract.obligation"]
+        items = list(session.execute(
+            select(Obligation).where(
+                Obligation.contract_id == row.id, Obligation.kind == kind,
+            )
+        ).scalars())
+        return items[0].due_date if items else None
+
+    def right_allows(kind: str, party: str) -> bool:
+        Right = MODELS["contract.right"]
+        items = list(session.execute(
+            select(Right).where(
+                Right.contract_id == row.id, Right.kind == kind, Right.party == party,
+            )
+        ).scalars())
+        return bool(items and items[0].allowed)
+
+    def right_requires_notice(kind: str, party: str) -> bool:
+        Right = MODELS["contract.right"]
+        items = list(session.execute(
+            select(Right).where(
+                Right.contract_id == row.id, Right.kind == kind, Right.party == party,
+            )
+        ).scalars())
+        return bool(items and items[0].requires_notice)
+
     return {
         "related_count": related_count,
         "related_sum": related_sum,
+        "has_clause": has_clause,
+        "clause_contains": clause_contains,
+        "obligation_due": obligation_due,
+        "right_allows": right_allows,
+        "right_requires_notice": right_requires_notice,
         "days_since": _days_since,
         "minutes_since": _minutes_since,
         "today": date.today(),
