@@ -10,8 +10,8 @@ from erp.onto import REGISTRY
 
 def test_registry_is_valid():
     REGISTRY.validate()
-    assert len(REGISTRY.modules) == 12
-    assert len(REGISTRY.entities) == 62
+    assert len(REGISTRY.modules) == 13
+    assert len(REGISTRY.entities) == 67
 
 
 def test_every_module_has_entities():

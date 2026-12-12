@@ -158,11 +158,15 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
     params = params or {}
 
     transition = next(
-        (t for t in entity.transitions
-         if t.event == name and (not t.sources or current in t.sources)),
+        (t for t in entity.transitions if t.event == name),
         None,
     )
     if transition is not None:
+        if transition.sources and current not in transition.sources:
+            allowed = "、".join(
+                entity.state(s).label if entity.state(s) else s for s in transition.sources
+            )
+            raise OperationError(f"当前状态不允许「{transition.label}」，需要：{allowed}")
         return apply_transition(session, key, ident, name, actor)
 
     action = entity.action(name)

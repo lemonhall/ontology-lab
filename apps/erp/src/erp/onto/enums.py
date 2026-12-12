@@ -185,6 +185,35 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("supplier_risk", "供应商风险", (
         ("low", "低"), ("normal", "中"), ("high", "高"), ("critical", "紧急"),
     )),
+
+    # ---- CRM -------------------------------------------------------------
+    EnumDef("lead_source", "线索来源", (
+        ("website", "官网"), ("referral", "转介绍"), ("exhibition", "展会"),
+        ("cold_call", "陌拜"), ("partner", "渠道"), ("inbound", "主动来电"),
+    )),
+    EnumDef("lead_status", "线索状态", (
+        ("new", "新线索"), ("contacted", "已联系"), ("qualified", "已确认"),
+        ("converted", "已转化"), ("lost", "已放弃"),
+    )),
+    EnumDef("lead_rating", "线索评级", (
+        ("hot", "热"), ("warm", "温"), ("cold", "冷"),
+    )),
+    EnumDef("opportunity_stage", "商机阶段", (
+        ("prospecting", "初步接触"), ("qualification", "需求确认"),
+        ("proposal", "方案报价"), ("negotiation", "商务谈判"),
+        ("won", "赢单"), ("lost", "输单"),
+    )),
+    EnumDef("activity_type", "活动类型", (
+        ("call", "电话"), ("visit", "拜访"), ("email", "邮件"),
+        ("meeting", "会议"), ("task", "任务"),
+    )),
+    EnumDef("ticket_status", "工单状态", (
+        ("new", "待处理"), ("in_progress", "处理中"),
+        ("resolved", "已解决"), ("closed", "已关闭"),
+    )),
+    EnumDef("ticket_severity", "工单严重度", (
+        ("low", "低"), ("normal", "中"), ("high", "高"), ("urgent", "紧急"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

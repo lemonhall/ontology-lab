@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}CRM 看板{% endblock %}
+{% block crumbs %}<span>CRM 看板</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Customer relationship</div>
+    <h1>CRM 看板</h1>
+    <p class="subtle">商机管道、线索与服务工单。和 ERP 共用同一份客户与订单。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/m/crm.lead">线索</a>
+    <a class="btn" href="/m/crm.opportunity">商机</a>
+    <a class="btn btn-primary" href="/demo/crm">看演示</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">在谈管道</div><div class="kpi-value">¥{{ open_pipeline|money }}</div><div class="kpi-hint">不含赢单/输单</div></div>
+  <div class="kpi"><div class="kpi-label">加权管道</div><div class="kpi-value">¥{{ weighted|money }}</div><div class="kpi-hint">金额 × 赢率</div></div>
+  <div class="kpi kpi-ok"><div class="kpi-label">已赢单</div><div class="kpi-value">¥{{ won|money }}</div><div class="kpi-hint">累计</div></div>
+  <div class="kpi {% if urgent_tickets %}kpi-warn{% endif %}"><div class="kpi-label">待处理工单</div><div class="kpi-value">{{ ticket_count }}</div><div class="kpi-hint">其中 {{ urgent_tickets }} 个高优</div></div>
+</div>
+
+<div class="crm-board">
+  {% for key, label, opps in columns %}
+  <div class="crm-column">
+    <div class="crm-column-head">
+      <span>{{ label }}</span>
+      <span class="count">{{ opps|length }}</span>
+    </div>
+    {% for opp in opps %}
+    <a class="crm-card" href="/m/crm.opportunity/{{ opp.id }}">
+      <div class="crm-card-name">{{ opp.name }}</div>
+      <div class="crm-card-customer">{{ customers.get(opp.customer_id).name if opp.customer_id in customers else '—' }}</div>
+      <div class="crm-card-foot">
+        <span class="crm-card-amount">¥{{ opp.amount|money }}</span>
+        <span class="badge">{{ opp.probability }}%</span>
+      </div>
+      <div class="crm-card-date">{{ opp.expected_close_date or '—' }}</div>
+    </a>
+    {% else %}
+    <p class="crm-empty">暂无商机</p>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+<p class="subtle">还有 {{ lead_count }} 条在跟线索。工单与客户共用 <code>mdm.customer</code>，商机赢单后可直接转到报价单。</p>
+{% endblock %}

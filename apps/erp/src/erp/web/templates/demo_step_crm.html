@@ -1,0 +1,78 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>问题</strong><span>线索只是一张名片，怎么变成客户和商机？</span></div>
+  <div class="demo-intro-item"><strong>要防</strong><span>重复建客户、跳过阶段、赢率乱填。</span></div>
+  <div class="demo-intro-item"><strong>动作</strong><span>转化建客户 + 商机；阶段按顺序推进。</span></div>
+  <div class="demo-intro-item"><strong>安全</strong><span>演示库副本，真实客户档案不变。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ lead_obj.raw.name }}</div>
+  <dl class="props">
+    <div class="prop"><dt>线索号</dt><dd>{{ lead_obj.raw.number }}</dd></div>
+    <div class="prop"><dt>联系人</dt><dd>{{ lead_obj.display.contact_name or '—' }}</dd></div>
+    <div class="prop"><dt>来源</dt><dd>{{ lead_obj.display.source }}</dd></div>
+    <div class="prop"><dt>评级</dt><dd>{{ lead_obj.display.rating }}</dd></div>
+    <div class="prop"><dt>预估金额</dt><dd>{{ lead_obj.display.estimated_value }}</dd></div>
+    <div class="prop"><dt>负责人</dt><dd>{{ lead_obj.display.owner }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ lead_obj.display.status }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 2 %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>查重对象</span><strong>{{ lead_obj.raw.name }}</strong></div>
+  <div class="demo-kpi"><span>结果</span><strong>{{ '已存在' if existing else '未找到' }}</strong></div>
+  <div class="demo-kpi"><span>处理</span><strong>{{ '复用客户' if existing else '新建客户' }}</strong></div>
+</div>
+<p class="small subtle">转化动作内部会先查客户档案，再决定新建还是复用；不靠操作员记性。</p>
+
+{% elif step == 3 and convert %}
+<div class="demo-chain">
+  <div class="demo-chain-node"><span>线索</span><strong>{{ lead_obj.raw.number }}</strong><small>{{ lead_obj.raw.name }}</small></div>
+  <div class="demo-chain-arrow">→</div>
+  <div class="demo-chain-node"><span>客户</span><strong>{{ convert.customer }}</strong><small>{{ '新建' if convert.customer_created else '复用' }}</small></div>
+  <div class="demo-chain-arrow">→</div>
+  <div class="demo-chain-node"><span>商机</span><strong>{{ convert.opportunity }}</strong><small>初步接触 · 赢率 10%</small></div>
+</div>
+<p class="small subtle" style="margin-top:10px">一次 Action 写两个模块：客户进主数据，商机进 CRM；线索标记为已转化。</p>
+
+{% elif step == 4 and opportunity %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>商机号</span><strong>{{ opportunity.raw.number }}</strong></div>
+  <div class="demo-kpi"><span>阶段</span><strong>{{ opportunity.display.status }}</strong></div>
+  <div class="demo-kpi"><span>赢率</span><strong>{{ opportunity.raw.probability }}%</strong></div>
+  <div class="demo-kpi"><span>金额</span><strong>{{ opportunity.display.amount }}</strong></div>
+</div>
+<p class="small subtle">阶段只能按 初步接触 → 需求确认 → 方案报价 → 商务谈判 逐级推进；跳级会被状态机拒绝。</p>
+
+{% elif step == 5 and opportunity %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>最终阶段</span><strong>{{ opportunity.display.status }}</strong></div>
+  <div class="demo-kpi"><span>赢率</span><strong>{{ opportunity.raw.probability }}%</strong></div>
+  <div class="demo-kpi"><span>商机金额</span><strong>{{ opportunity.display.amount }}</strong></div>
+</div>
+<h3 class="demo-sub">审计</h3>
+<table class="grid compact">
+  <thead><tr><th>时间</th><th>操作人</th><th>动作</th></tr></thead>
+  <tbody>
+    {% for a in audit %}
+    <tr><td class="small">{{ a.at.strftime('%m-%d %H:%M') }}</td><td class="small">{{ a.actor }}</td><td class="small"><span class="badge badge-info">{{ a.action }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">演示结束。真实库里的线索仍是「已确认」，没有新客户。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

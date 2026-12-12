@@ -486,6 +486,89 @@ class Seeder:
         )
         self.transition("qm.ncr", ncr, "submit")
 
+    def crm(self) -> None:
+        self.create("crm.contact", customer_id=self.ids["cust_C-001"], name="张伟",
+                    title="采购经理", phone="139 1000 1000", email="zhang@c001.example",
+                    is_primary=True)
+        self.create("crm.contact", customer_id=self.ids["cust_C-001"], name="李娜",
+                    title="技术主管", phone="139 1000 1001", is_primary=False)
+        self.create("crm.contact", customer_id=self.ids["cust_C-002"], name="王强",
+                    title="设备科长", phone="139 1000 1002", is_primary=True)
+
+        def new_lead(name, source, value, rating, contact, phone):
+            return self.create(
+                "crm.lead", name=name, contact_name=contact, phone=phone,
+                source=source, industry="装备制造", region="陕西",
+                estimated_value=Decimal(str(value)), rating=rating, owner="李明",
+            )
+
+        demo_lead = new_lead("西安航天动力研究所", "exhibition", 800000, "hot", "刘总", "138 2000 2000")
+        self.transition("crm.lead", demo_lead, "contact")
+        self.transition("crm.lead", demo_lead, "qualify")
+
+        converted = new_lead("宝鸡石油钢管", "referral", 300000, "warm", "赵经理", "138 2000 2001")
+        self.transition("crm.lead", converted, "contact")
+        self.transition("crm.lead", converted, "qualify")
+        self.transition("crm.lead", converted, "convert")
+
+        lost = new_lead("咸阳彩虹光电", "website", 150000, "cold", "陈工", "138 2000 2002")
+        self.transition("crm.lead", lost, "contact")
+        self.transition("crm.lead", lost, "lose")
+
+        contacted = new_lead("渭南热力公司", "inbound", 200000, "warm", "周主任", "138 2000 2003")
+        self.transition("crm.lead", contacted, "contact")
+
+        new_lead("汉中航空零组件", "cold_call", 500000, "hot", "马总", "138 2000 2004")
+
+        def new_opportunity(name, customer, amount, close_days=30):
+            return self.create(
+                "crm.opportunity", name=name, customer_id=self.ids[f"cust_{customer}"],
+                amount=Decimal(str(amount)), probability=10,
+                expected_close_date=TODAY + timedelta(days=close_days), owner="李明",
+            )
+
+        negotiation = new_opportunity("陕西重工 GB-100 年度框架", "C-001", 600000, 20)
+        for event in ("qualify", "propose", "negotiate"):
+            self.transition("crm.opportunity", negotiation, event)
+
+        proposal = new_opportunity("西安煤矿 RD-50 替换项目", "C-002", 280000, 45)
+        for event in ("qualify", "propose"):
+            self.transition("crm.opportunity", proposal, event)
+
+        won = new_opportunity("兰州石化 FL-200 备件", "C-004", 150000, -10)
+        for event in ("qualify", "propose", "negotiate", "win"):
+            self.transition("crm.opportunity", won, event)
+
+        self.create("crm.activity", type="visit", subject="拜访陕西重工采购部",
+                    customer_id=self.ids["cust_C-001"], due_date=d(3), done=True, owner="李明")
+        self.create("crm.activity", type="call", subject="回访西安煤矿设备科",
+                    customer_id=self.ids["cust_C-002"], due_date=d(-2), done=False, owner="李明")
+        self.create("crm.activity", type="meeting", subject="航天动力方案评审",
+                    lead_id=demo_lead.id, due_date=d(-5), done=False, owner="李明")
+
+        urgent = self.create(
+            "crm.ticket", customer_id=self.ids["cust_C-001"],
+            subject="齿轮箱运行异响", description="客户反馈 GB-100 在满载时出现规律性异响",
+            severity="urgent", owner="马涛", opened_at=d(3), sla_due=d(-1),
+        )
+        self.transition("crm.ticket", urgent, "start")
+
+        normal = self.create(
+            "crm.ticket", customer_id=self.ids["cust_C-002"],
+            subject="减速机漏油", description="输出轴端面渗油",
+            severity="normal", owner="马涛", opened_at=d(1), sla_due=d(-5),
+        )
+        self.transition("crm.ticket", normal, "start")
+
+        resolved = self.create(
+            "crm.ticket", customer_id=self.ids["cust_C-003"],
+            subject="法兰盘安装孔位偏差", description="客户反馈孔距与图纸不符",
+            severity="high", owner="马涛", opened_at=d(12), sla_due=d(5),
+            resolution="确认为客户图纸版本错误，已提供新版安装说明",
+        )
+        self.transition("crm.ticket", resolved, "start")
+        self.transition("crm.ticket", resolved, "resolve")
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -571,6 +654,7 @@ def seed(session) -> None:
 
     seeder.supply_events()
     seeder.quality_complaint()
+    seeder.crm()
 
     # Quality records
     receipt_line = repo.list_rows(

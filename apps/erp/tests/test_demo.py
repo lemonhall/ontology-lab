@@ -30,6 +30,7 @@ def test_each_scenario_renders_all_steps(client):
         "atp": {0: "急单", 2: "可承诺", 4: "承诺交期", 5: "审计"},
         "supplier": {0: "供应商", 2: "迟到", 4: "评分", 5: "审计"},
         "quality": {0: "质量", 2: "组件批次", 3: "同批客户", 4: "冻结"},
+        "crm": {0: "线索", 3: "客户", 4: "阶段", 5: "审计"},
     }
     for scenario, steps in expectations.items():
         page = client.get(f"/demo/{scenario}")
