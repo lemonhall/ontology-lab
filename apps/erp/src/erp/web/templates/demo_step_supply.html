@@ -1,3 +1,60 @@
+
+{% set pos = position %}
+<div class="supply-chain">
+  <div class="chain-node{% if step == 2 %} hot{% endif %}">
+    <div class="chain-icon">🏭</div>
+    <div class="chain-title">供应商</div>
+    <div class="chain-value">{{ event.raw.qty_short if event else '—' }} 件</div>
+    <div class="chain-sub">延期 {{ event.raw.delay_days if event else '—' }} 天</div>
+  </div>
+  <div class="chain-arrow{% if step >= 3 %} flow{% endif %}">
+    <span>缺 {{ pos.net if pos else '?' }}</span>
+    <i></i>
+  </div>
+  <div class="chain-node{% if step == 3 %} hot{% endif %}">
+    <div class="chain-icon">📦</div>
+    <div class="chain-title">库存</div>
+    <div class="chain-value">{{ pos.on_hand if pos else '—' }}</div>
+    <div class="chain-sub">安全 {{ pos.safety if pos else '—' }}</div>
+  </div>
+  <div class="chain-arrow{% if step >= 4 %} flow{% endif %}">
+    <span>需求 {{ pos.production if pos else '?' }}</span>
+    <i></i>
+  </div>
+  <div class="chain-node{% if step == 4 %} hot{% endif %}">
+    <div class="chain-icon">⚙️</div>
+    <div class="chain-title">生产</div>
+    <div class="chain-value">{{ pos.production if pos else '—' }}</div>
+    <div class="chain-sub">待生产</div>
+  </div>
+  <div class="chain-arrow{% if step >= 5 %} flow{% endif %}">
+    <span>承诺 {{ pos.sales if pos else '?' }}</span>
+    <i></i>
+  </div>
+  <div class="chain-node{% if step == 5 %} hot{% endif %}">
+    <div class="chain-icon">📄</div>
+    <div class="chain-title">销售</div>
+    <div class="chain-value">{{ pos.sales if pos else '—' }}</div>
+    <div class="chain-sub">订单承诺</div>
+  </div>
+  <div class="chain-arrow">
+    <span>影响</span>
+    <i></i>
+  </div>
+  <div class="chain-node{% if step == 6 %} hot{% endif %}">
+    <div class="chain-icon">👤</div>
+    <div class="chain-title">客户</div>
+    <div class="chain-value">1 张</div>
+    <div class="chain-sub">受影响订单</div>
+  </div>
+</div>
+<div class="chain-caption">
+  <b>净缺口 {{ pos.net if pos else '待评估' }}</b>
+  <span>= 现有 {{ pos.on_hand if pos else '?' }} + 在途 {{ pos.in_transit if pos else '?' }}
+  − 生产 {{ pos.production if pos else '?' }} − 销售 {{ pos.sales if pos else '?' }}
+  − 安全 {{ pos.safety if pos else '?' }}</span>
+</div>
+
 <div class="demo-head">
   <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
   <h2>{{ title }}</h2>

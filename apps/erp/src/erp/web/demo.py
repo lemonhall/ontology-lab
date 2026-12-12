@@ -53,7 +53,7 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
         return JSONResponse({"error": "unknown scenario"}, status_code=404)
     step = int(payload.get("step") or 0)
     data = goto(request.app.state.db, _demo_db(request), key, step)
-    data["scene"] = scene_for(key, data["step"])
+    data["scene"] = None
     html = templates.env.get_template(f"demo_step_{key}.html").render(**data)
     return {
         "step": data["step"],
