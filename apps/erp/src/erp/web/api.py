@@ -226,7 +226,7 @@ async def api_create(key: str, request: Request, session=Depends(db_session)):
     if not isinstance(payload, dict):
         raise HTTPException(status_code=400, detail="body must be a JSON object")
     try:
-        obj = repo.create(session, key, payload, "api")
+        obj = service.create_object(session, key, payload, "api")
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)
     except OperationError as exc:
@@ -257,7 +257,7 @@ async def api_update(key: str, ident: str, request: Request,
     except Exception:
         raise HTTPException(status_code=400, detail="body must be JSON")
     try:
-        repo.update(session, key, ident, payload, "api")
+        service.update_object(session, key, ident, payload, "api")
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)
     except OperationError as exc:

@@ -19,6 +19,7 @@ from sqlalchemy import select
 from ..onto import REGISTRY
 from ..onto.model import Action, Entity
 from . import repo
+from ..standards import enforce as enforce_standards
 from .audit import write_audit
 from .models import MODELS
 from .repo import OperationError, ValidationError
@@ -338,6 +339,7 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
 
 def create_object(session, key: str, data: dict, actor: str = "system"):
     """Plain data entry, recorded like an action but without business rules."""
+    enforce_standards(session, key, data)
     row = repo.create(session, key, data, actor)
     after = _snapshot(session, key, row.id)
     _record_execution(
@@ -350,6 +352,7 @@ def create_object(session, key: str, data: dict, actor: str = "system"):
 
 def update_object(session, key: str, ident: str, data: dict, actor: str = "system"):
     """Plain edit, recorded with a before/after diff."""
+    enforce_standards(session, key, data)
     before = _snapshot(session, key, ident)
     row = repo.update(session, key, ident, data, actor)
     after = _snapshot(session, key, ident)

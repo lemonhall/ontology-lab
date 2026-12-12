@@ -51,29 +51,6 @@ def _ref_options(session, entity):
 
 
 
-def _enforce_standards(session, key: str, data: dict) -> None:
-    Annotation = MODELS.get("meta.annotation")
-    Standard = MODELS.get("meta.standard")
-    entity = REGISTRY.entities.get(key)
-    if Annotation is None or Standard is None or entity is None:
-        return
-    annotations = {a.field_name: a for a in session.execute(
-        select(Annotation).where(Annotation.entity_key == key)
-    ).scalars() if a.field_name and a.standard_code}
-    if not annotations:
-        return
-    standards = {s.code: s for s in session.execute(select(Standard)).scalars()}
-    for name, note in annotations.items():
-        std = standards.get(note.standard_code)
-        value = data.get(name)
-        if std is None or value in (None, ""):
-            continue
-        if std.kind == "naming" and std.pattern:
-            if not re.fullmatch(std.pattern, str(value)):
-                raise ValidationError({name: f"不符合标准 {std.code}：{std.pattern}"})
-
-
-
 def _form_values(entity, form) -> dict:
     data = {}
     for f in entity.stored_fields():
@@ -170,7 +147,6 @@ async def entity_create(request: Request, key: str,
     data = _form_values(entity, form)
     actor = user.display_name or user.username if user else "system"
     try:
-        _enforce_standards(session, key, data)
         obj = service.create_object(session, key, data, actor)
     except ValidationError as exc:
         return render(
@@ -230,7 +206,6 @@ async def entity_update(request: Request, key: str, ident: str,
     data = _form_values(entity, form)
     actor = user.display_name or user.username if user else "system"
     try:
-        _enforce_standards(session, key, data)
         service.update_object(session, key, ident, data, actor)
     except ValidationError as exc:
         return render(
