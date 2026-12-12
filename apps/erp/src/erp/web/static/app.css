@@ -423,34 +423,18 @@ a:hover { text-decoration: underline; }
 
 /* ---------- isometric demo scene ---------- */
 .iso-scene { margin: 0 0 18px; }
-.iso-stage { position: relative; height: 420px; overflow: hidden; border-radius: 14px;
-  background: radial-gradient(circle at 50% 25%, #f0f9ff 0%, #e2e8f0 70%); }
-.iso-board { position: relative; width: 1000px; height: 420px; margin: 0 auto; }
-.iso-node { position: absolute; width: 168px; height: 54px; margin: -27px 0 0 -84px;
-  display: flex; align-items: center; justify-content: center; background: #fff;
-  border: 1px solid #cbd5e1; border-radius: 10px;
-  box-shadow: 0 10px 0 -3px #dbe3ea, 0 18px 24px rgba(15,23,42,.18);
-  opacity: 0; animation: isoIn .45s ease forwards; }
-.iso-node:nth-of-type(1) { animation-delay: .05s; }
-.iso-node:nth-of-type(2) { animation-delay: .12s; }
-.iso-node:nth-of-type(3) { animation-delay: .19s; }
-.iso-node:nth-of-type(4) { animation-delay: .26s; }
-.iso-node:nth-of-type(5) { animation-delay: .33s; }
-.iso-node span { font-size: 15px; font-weight: 600; color: #0f172a; white-space: nowrap; }
-.iso-node.active { background: #0ea5e9; border-color: #0284c7;
-  box-shadow: 0 10px 0 -3px #0369a1, 0 0 0 5px rgba(14,165,233,.22), 0 18px 24px rgba(2,132,199,.35); }
-.iso-node.active span { color: #fff; }
-.iso-paper { position: absolute; width: 126px; height: 52px; margin: -26px 0 0 -63px;
-  display: flex; align-items: center; justify-content: center; background: #fffdf7;
-  border: 1px solid #f59e0b; border-radius: 4px; box-shadow: 0 12px 18px rgba(180,83,9,.28);
-  font-size: 13px; font-weight: 600; color: #92400e; animation: paperBob 2.8s ease-in-out infinite; }
-.iso-links { position: absolute; inset: 0; width: 1000px; height: 420px; overflow: visible; }
-.iso-links line { stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 8 8; opacity: .5; }
-@keyframes isoIn { from { opacity: 0; transform: translateY(10px) scale(.96); }
-  to { opacity: 1; transform: none; } }
-@keyframes paperBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+.iso-stage { border-radius: 14px; overflow: hidden; background: #eef4fa;
+  box-shadow: inset 0 1px 0 #fff; }
+.iso-svg { display: block; width: 100%; height: auto; }
+.iso-label { font: 600 15px/1 "Segoe UI", sans-serif; fill: #0f172a;
+  paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.iso-box { animation: isoIn .45s ease both; }
+.iso-box.active .iso-label { fill: #fff; stroke: none; }
+.iso-link { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 7 7; opacity: .7; }
+.iso-paper-label { font: 600 12px "Segoe UI", sans-serif; fill: #92400e; }
+@keyframes isoIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .demo-enter > * { animation: demoFadeUp .4s ease both; }
 @keyframes demoFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .iso-node, .iso-paper, .demo-enter > * { animation: none; opacity: 1; }
+  .iso-box, .demo-enter > * { animation: none; opacity: 1; }
 }

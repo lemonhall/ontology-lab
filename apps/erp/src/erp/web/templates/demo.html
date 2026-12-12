@@ -92,44 +92,103 @@ async function go(step) {
   paint();
 }
 
-function project(point) {
-  return {
-    left: 500 + (point.x - point.y) * 0.62,
-    top: 70 + (point.x + point.y) * 0.17,
-  };
+const SLOTS = [[0, 0], [1, 1], [2, 0], [3, 1], [4, 0]];
+
+function iso(gx, gy, z = 0) {
+  return {x: 580 + (gx - gy) * 118, y: 150 + (gx + gy) * 68 - z};
+}
+
+function boxSvg(node, active, index) {
+  const [gx, gy] = SLOTS[index] || [index, 0];
+  const p = iso(gx, gy);
+  const w = 78, d = 42, h = 64;
+  const top = `${p.x},${p.y - h - d} ${p.x + w},${p.y - h} ${p.x},${p.y - h + d} ${p.x - w},${p.y - h}`;
+  const right = `${p.x},${p.y - h + d} ${p.x + w},${p.y - h} ${p.x + w},${p.y} ${p.x},${p.y + d}`;
+  const left = `${p.x - w},${p.y - h} ${p.x},${p.y - h + d} ${p.x},${p.y + d} ${p.x - w},${p.y}`;
+  const fill = active ? '#0ea5e9' : '#ffffff';
+  const side = active ? '#0284c7' : '#dbe3ea';
+  const side2 = active ? '#0369a1' : '#cbd5e1';
+  return `<g class="iso-box${active ? ' active' : ''}" style="animation-delay:${index * 70}ms">
+    <polygon points="${left}" fill="${side2}"/>
+    <polygon points="${right}" fill="${side}"/>
+    <polygon points="${top}" fill="${fill}"/>
+    <text x="${p.x}" y="${p.y - h + 6}" text-anchor="middle" class="iso-label">${node.label}</text>
+  </g>`;
 }
 
 function renderScene(scene) {
   const host = document.getElementById('iso-scene');
   if (!scene) { host.innerHTML = ''; host.style.display = 'none'; return; }
   host.style.display = 'block';
-  const points = scene.nodes.map(n => ({...n, ...project(n)}));
+  const points = scene.nodes.map((n, i) => {
+    const [gx, gy] = SLOTS[i] || [i, 0];
+    return {...n, gx, gy, ...iso(gx, gy)};
+  });
   const byId = Object.fromEntries(points.map(p => [p.id, p]));
   const links = points.slice(1).map((n, i) => {
     const prev = points[i];
-    return '<line x1="' + prev.left + '" y1="' + prev.top + '" x2="' + n.left + '" y2="' + n.top + '"/>';
+    const mx = (prev.x + n.x) / 2, my = (prev.y + n.y) / 2 - 50;
+    return `<path d="M ${prev.x} ${prev.y - 60} Q ${mx} ${my} ${n.x} ${n.y - 112}" class="iso-link"/>`;
   }).join('');
-  host.innerHTML = '<div class="iso-stage"><div class="iso-board">' +
-    '<svg class="iso-links" viewBox="0 0 1000 420">' + links + '</svg>' +
-    points.map(n =>
-      '<div class="iso-node' + (n.id === scene.active ? ' active' : '') + '" style="left:' + n.left + 'px;top:' + n.top + 'px">' +
-      '<span>' + n.label + '</span></div>'
-    ).join('') +
-    '<div class="iso-paper" id="iso-paper">' + scene.paper + '</div></div></div>';
 
-  const from = byId[scene.from];
-  const to = byId[scene.to];
+  const from = byId[scene.from], to = byId[scene.to];
+  const path = `M ${from.x} ${from.y - 112} Q ${(from.x + to.x) / 2} ${Math.min(from.y, to.y) - 120} ${to.x} ${to.y - 112}`;
+
+  host.innerHTML = `<div class="iso-stage"><svg viewBox="0 0 1160 540" class="iso-svg" role="img">
+    <defs>
+      <filter id="soft" x="-30%" y="-30%" width="160%" height="180%">
+        <feDropShadow dx="0" dy="10" stdDeviation="10" flood-color="#0f172a" flood-opacity="0.18"/>
+      </filter>
+      <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+        <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8"/>
+      </marker>
+      <linearGradient id="floor" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f8fbff"/><stop offset="1" stop-color="#e6eef7"/>
+      </linearGradient>
+    </defs>
+    <rect x="0" y="0" width="1160" height="540" fill="url(#floor)"/>
+    ${nodesGrid()}
+    <g filter="url(#soft)">${links.replace(/class="iso-link"/g, 'class="iso-link" marker-end="url(#arrow)"')}</g>
+    ${pathSvg(path)}
+    ${points.map((n, i) => boxSvg(n, n.id === scene.active, i)).join('')}
+    <g id="iso-paper" class="iso-paper" transform="translate(${from.x},${from.y - 112})">
+      <polygon points="0,18 54,0 108,18 54,36" fill="#fff7e6" stroke="#f59e0b"/>
+      <polygon points="0,18 54,36 54,42 0,24" fill="#fde68a"/>
+      <text x="54" y="-8" text-anchor="middle" class="iso-paper-label">${scene.paper}</text>
+    </g>
+  </svg></div>`;
+
   const paper = document.getElementById('iso-paper');
-  if (!paper || !from || !to) return;
-  paper.style.left = from.left + 'px';
-  paper.style.top = from.top + 'px';
+  if (!paper || scene.from === scene.to) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (reduced || scene.from === scene.to) return;
-  paper.animate([
-    {left: from.left + 'px', top: from.top + 'px', offset: 0},
-    {left: (from.left + to.left) / 2 + 'px', top: Math.min(from.top, to.top) - 34 + 'px', offset: 0.5},
-    {left: to.left + 'px', top: to.top + 'px', offset: 1},
-  ], {duration: 2200, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards'});
+  if (reduced) return;
+  const track = document.getElementById('iso-track');
+  const total = track.getTotalLength();
+  const started = performance.now();
+  function frame(now) {
+    const k = Math.min(1, (now - started) / 2200);
+    const eased = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    const pt = track.getPointAtLength(total * eased);
+    const bob = Math.sin(k * Math.PI * 6) * 5;
+    paper.setAttribute('transform', `translate(${pt.x},${pt.y + bob})`);
+    if (k < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+function pathSvg(d) {
+  return `<path id="iso-track" d="${d}" fill="none" stroke="none"/>`;
+}
+
+function nodesGrid() {
+  let out = '';
+  for (let gx = 0; gx <= 4; gx++) {
+    for (let gy = 0; gy <= 1; gy++) {
+      const p = iso(gx, gy);
+      out += `<circle cx="${p.x}" cy="${p.y}" r="3" fill="#cbd5e1" opacity=".55"/>`;
+    }
+  }
+  return out;
 }
 
 function stopAuto() {
