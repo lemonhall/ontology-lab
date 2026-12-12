@@ -1,4 +1,26 @@
 
+{% if step == 6 and decision %}
+<div class="decision-card">
+  <div class="decision-head">⚖️ {{ decision.number }} · <span class="badge">{{ decision.status }}</span></div>
+  <p>{{ decision.note }}</p>
+  <p class="small subtle">依据：{{ decision.evidence or '—' }} · 提议人 {{ decision.actor }}</p>
+  {% if decision.status == 'proposed' %}
+  <button class="btn btn-primary" id="approve-decision" type="button">批准并留回执</button>
+  {% else %}
+  <p class="small"><span class="badge badge-ok">已批准</span> {{ decision.approver }}</p>
+  {% endif %}
+</div>
+<script>
+document.getElementById('approve-decision')?.addEventListener('click', async () => {
+  const r = await fetch('/demo/contract/approve', {method: 'POST'});
+  const data = await r.json();
+  if (data.ok) {
+    document.getElementById('stage').innerHTML = data.html;
+  }
+});
+</script>
+{% endif %}
+
 <div class="contract-figure">
   <div class="contract-paper">
     <div class="contract-paper-head">

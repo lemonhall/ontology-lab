@@ -474,3 +474,25 @@ a:hover { text-decoration: underline; }
 .trace-card.hot { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,.15); }
 .trace-arrow { flex: 0 0 24px; display: flex; align-items: center; justify-content: center; color: #ea580c; font-weight: 700; }
 .trace-line { font-size: 12px; color: #334155; margin-top: 4px; }
+
+.demo-outcome { margin: 0 0 14px; }
+.outcome-kpis { display: flex; gap: 8px; flex-wrap: wrap; }
+.outcome-kpi { flex: 1; min-width: 110px; background: #fff; border: 1px solid var(--line);
+  border-radius: 10px; padding: 8px 10px; }
+.outcome-kpi span { display: block; font-size: 11px; color: var(--ink-soft); }
+.outcome-kpi strong { font-size: 20px; }
+.outcome-receipts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.receipt-chip { font-size: 12px; background: #f0f9ff; border: 1px solid #bae6fd;
+  color: #075985; border-radius: 999px; padding: 3px 9px; }
+
+.spine-figure { display: flex; gap: 4px; align-items: stretch; padding: 14px; margin-bottom: 14px;
+  background: linear-gradient(180deg,#f8fbff,#eef4fa); border-radius: 12px; }
+.spine-card { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; }
+.spine-card.hot { border-color: #0ea5e9; box-shadow: 0 0 0 3px rgba(14,165,233,.18); }
+.spine-card span { display: block; font-size: 11px; color: var(--ink-soft); }
+.spine-card b { display: block; font-size: 13px; }
+.spine-card small { color: var(--ink-mute); }
+.spine-arrow { display: flex; align-items: center; color: #94a3b8; }
+
+.decision-card { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
+.decision-head { font-weight: 600; margin-bottom: 6px; }

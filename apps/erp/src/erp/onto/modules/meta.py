@@ -294,3 +294,37 @@ def register(reg) -> None:
             T("description", "说明"),
         ),
     ))
+
+
+    reg.add(Entity(
+        key="meta.decision", name="决策", module=MODULE_KEY, table="meta_decision",
+        icon="⚖️", display="number", numbering="DC",
+        fields=(
+            S("number", "编号", max_len=32, readonly=True),
+            S("subject_type", "对象类型", max_len=60),
+            S("subject_id", "对象", max_len=64),
+            E("kind", "类型", "decision_kind", default="assess"),
+            R("rule_id", "依据规则", "meta.rule"),
+            T("evidence", "依据证据", help="证据 id 或条款号，逗号分隔"),
+            S("action_key", "执行动作", max_len=80),
+            S("actor", "提议人", max_len=40),
+            S("approver", "批准人", max_len=40),
+            E("status", "状态", "decision_status", default="proposed"),
+            DT("decided_at", "决策时间"),
+            T("note", "说明"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.receipt", name="回执", module=MODULE_KEY, table="meta_receipt",
+        icon="📬", display="external_ref",
+        fields=(
+            S("action", "动作", required=True, max_len=80),
+            S("entity_key", "实体", max_len=60),
+            S("object_id", "对象", max_len=64),
+            S("external_ref", "外部单号", max_len=80),
+            E("status", "状态", "receipt_status", default="confirmed"),
+            DT("received_at", "回执时间"),
+            T("note", "说明"),
+        ),
+    ))

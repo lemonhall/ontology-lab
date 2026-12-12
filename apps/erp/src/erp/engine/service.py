@@ -321,6 +321,22 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
     if fn is None:
         raise OperationError(f"动作未实现：{action.handler}")
     result = fn(ctx) or {}
+    try:
+        repo.create(session, "meta.decision", {
+            "subject_type": key, "subject_id": ident, "kind": "execute",
+            "action_key": name, "actor": actor, "approver": actor,
+            "status": "executed", "decided_at": datetime.now(),
+            "note": "动作执行后自动记录",
+        }, actor)
+        if result.get("kind") != "pending":
+            repo.create(session, "meta.receipt", {
+                "action": name, "entity_key": key, "object_id": ident,
+                "external_ref": f"{name.upper()}-{ident[:6]}",
+                "status": "confirmed", "received_at": datetime.now(),
+                "note": "本地回执（演示环境）",
+            }, actor)
+    except Exception:
+        pass
 
     row.updated_by = actor
     row.updated_at = datetime.now()

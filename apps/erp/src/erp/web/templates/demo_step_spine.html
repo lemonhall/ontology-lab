@@ -1,0 +1,52 @@
+<div class="spine-figure">
+  <div class="spine-card{% if step == 1 %} hot{% endif %}">
+    <span>👤 客户</span><b>{{ customer.name if customer else '—' }}</b>
+  </div>
+  <div class="spine-arrow">→</div>
+  <div class="spine-card{% if step in (1,2) %} hot{% endif %}">
+    <span>📄 订单</span><b>{{ order.number if order else '—' }}</b>
+    <small>{{ order.total_amount if order else '' }}</small>
+  </div>
+  <div class="spine-arrow">→</div>
+  <div class="spine-card{% if step == 3 %} hot{% endif %}">
+    <span>🚚 发货</span><b>{{ delivery.number if delivery else '—' }}</b>
+    <small>{{ delivery.amount if delivery else '待发货' }}</small>
+  </div>
+  <div class="spine-arrow">→</div>
+  <div class="spine-card{% if step == 4 %} hot{% endif %}">
+    <span>🧾 发票</span><b>{{ invoice.number if invoice else '—' }}</b>
+    <small>{{ invoice.total_amount if invoice else '待开票' }}</small>
+  </div>
+  <div class="spine-arrow">→</div>
+  <div class="spine-card{% if step == 5 %} hot{% endif %}">
+    <span>💳 收款</span><b>{{ payment.number if payment else '—' }}</b>
+    <small>{{ payment.amount if payment else '应收' }}</small>
+  </div>
+  <div class="spine-arrow">→</div>
+  <div class="spine-card{% if step == 6 %} hot{% endif %}">
+    <span>📚 凭证</span><b>{{ journal.number if journal else '—' }}</b>
+    <small>{{ journal.total_debit if journal else '待记账' }}</small>
+  </div>
+</div>
+
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 1 and lines %}
+<table class="grid compact">
+  <thead><tr><th>行</th><th>物料</th><th>数量</th><th>金额</th></tr></thead>
+  <tbody>
+    {% for line in lines %}
+    <tr><td class="small">{{ line.line_no }}</td><td class="small">{{ line.item_id }}</td><td class="small">{{ line.qty }}</td><td class="small">{{ line.amount }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<div class="demo-foot">
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>

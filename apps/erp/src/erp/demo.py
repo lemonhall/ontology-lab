@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from . import (
-    demo_atp, demo_contract, demo_crm, demo_governance, demo_mes, demo_model, demo_ontology, demo_quality,
+    demo_atp, demo_contract, demo_crm, demo_governance, demo_mes, demo_model, demo_ontology, demo_quality, demo_spine,
     demo_supplier, demo_supply,
 )
 from .db import Database
@@ -22,6 +22,7 @@ SCENARIOS = {
     "governance": demo_governance,
     "model": demo_model,
     "ontology": demo_ontology,
+    "spine": demo_spine,
 }
 
 

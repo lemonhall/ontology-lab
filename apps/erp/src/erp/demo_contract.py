@@ -10,8 +10,8 @@ from .onto import REGISTRY
 
 TITLE = "合同体检：三件事，一眼看出来"
 SUBTITLE = "条款、义务、权利都变成对象；三条规则分别查冲突、时间线、转让权。"
-STEPS = ["开场", "合同进入", "条款结构", "义务时间线", "三条规则", "体检结果"]
-TOTAL = 5
+STEPS = ["开场", "合同进入", "条款结构", "义务时间线", "三条规则", "体检结果", "人批准"]
+TOTAL = 6
 
 
 def _contract(session):
@@ -47,6 +47,7 @@ def goto(session, step: int) -> dict:
 
     review = None
     findings = []
+    decision = None
     evidence_by_finding = {}
     if step >= 5:
         review = service.apply_action(
@@ -63,13 +64,28 @@ def goto(session, step: int) -> dict:
                 select(Evidence).where(Evidence.subject_id == finding.id)
             ).scalars())
 
+    Decision = MODELS["meta.decision"]
+    decision = session.execute(
+        select(Decision).where(Decision.subject_id == contract.id,
+                              Decision.kind == "approve")
+        .order_by(Decision.created_at.desc())
+    ).scalars().first()
+    if step >= 6 and decision is None:
+        decision = service.create_object(session, "meta.decision", {
+            "subject_type": "contract.contract", "subject_id": contract.id,
+            "kind": "approve", "action_key": "contract.review",
+            "actor": "agent", "status": "proposed",
+            "evidence": ", ".join(f.number for f in findings),
+            "note": "Agent 建议：人工复核付款与转让条款后再签",
+        }, "agent")
+
     payload = {
         "step": step, "total": TOTAL, "title": "", "lead": "",
         "tool": None, "ontology": "", "note": "",
         "contract": repo.view(REGISTRY.get("contract.contract"), contract, refs),
         "clauses": clauses, "obligations": obligations, "rights": rights,
         "rules": rules, "review": review, "findings": findings,
-        "evidence_by_finding": evidence_by_finding,
+        "evidence_by_finding": evidence_by_finding, "decision": decision,
     }
 
     if step == 0:

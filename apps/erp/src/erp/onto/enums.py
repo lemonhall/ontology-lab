@@ -254,6 +254,16 @@ ENUMS: tuple[EnumDef, ...] = (
         ("not_null", "非空"), ("unique", "唯一"), ("range", "范围"),
         ("regex", "正则"), ("enum", "枚举"),
     )),
+    EnumDef("decision_status", "决策状态", (
+        ("proposed", "已提议"), ("approved", "已批准"),
+        ("rejected", "已驳回"), ("executed", "已执行"),
+    )),
+    EnumDef("decision_kind", "决策类型", (
+        ("assess", "评估"), ("approve", "批准"), ("execute", "执行"), ("reject", "驳回"),
+    )),
+    EnumDef("receipt_status", "回执状态", (
+        ("pending", "待确认"), ("confirmed", "已确认"), ("failed", "失败"),
+    )),
     EnumDef("quality_status", "质量问题状态", (
         ("open", "待处理"), ("closed", "已关闭"),
     )),

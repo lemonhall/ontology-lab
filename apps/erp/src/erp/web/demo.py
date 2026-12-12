@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from ..db import Database
 from ..demo import catalog, demo_path, goto, scenario
 from ..demo_figures import figure_for
+from ..demo_outcomes import outcome_for
 from .deps import current_user, db_session
 from .templating import render, templates
 
@@ -55,8 +56,10 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
     demo_db = _demo_db(request)
     data = goto(request.app.state.db, demo_db, key, step)
     figures = None
-    if key not in ("supply", "contract", "quality"):
-        with demo_db.session() as figure_session:
+    outcome = None
+    with demo_db.session() as figure_session:
+        outcome = outcome_for(figure_session, key, data["step"])
+        if key not in ("supply", "contract", "quality"):
             figures = figure_for(figure_session, key, data["step"])
     html = templates.env.get_template(f"demo_step_{key}.html").render(**data)
     return {
@@ -64,5 +67,38 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
         "total": module.TOTAL,
         "title": data["title"],
         "figure": figures,
+        "outcome": outcome,
         "html": html,
     }
+
+
+@router.post("/demo/contract/approve")
+def contract_approve(request: Request, session=Depends(db_session),
+                     user=Depends(current_user)):
+    from ..engine import service
+    from sqlalchemy import select
+
+    demo = _demo_db(request)
+    module = scenario("contract")
+    with demo.session() as ds:
+        module.goto(ds, 6)
+        Decision = __import__("erp.engine.models", fromlist=["MODELS"]).MODELS["meta.decision"]
+        decision = ds.execute(
+            select(Decision).where(Decision.status == "proposed",
+                                   Decision.subject_type == "contract.contract",
+                                   Decision.kind == "approve")
+            .order_by(Decision.created_at.desc())
+        ).scalars().first()
+        if decision is None:
+            return {"ok": False}
+        service.update_object(ds, "meta.decision", decision.id, {
+            "status": "approved", "approver": user.display_name,
+        }, user.username)
+        service.create_object(ds, "meta.receipt", {
+            "action": "approve", "entity_key": "contract.contract",
+            "object_id": decision.subject_id, "external_ref": decision.number,
+            "status": "confirmed", "note": f"批准人 {user.display_name}",
+        }, user.username)
+        ds.commit()
+        data = module.goto(ds, 6)
+    return {"ok": True, "html": templates.env.get_template("demo_step_contract.html").render(**data)}
