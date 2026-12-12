@@ -36,7 +36,7 @@ def review(ctx) -> dict:
             ).scalars().first()
             if exists is not None:
                 continue
-            ctx.create(
+            finding = ctx.create(
                 "meta.finding",
                 rule_id=rule.id,
                 subject_key=rule.subject,
@@ -45,7 +45,15 @@ def review(ctx) -> dict:
                 severity=rule.severity,
                 found_at=date.today(),
                 status="open",
+                rule_version=rule.version or 1,
             )
+            for evidence in hit.get("evidence", []):
+                ctx.create(
+                    "meta.evidence",
+                    subject_type="finding",
+                    subject_id=finding.id,
+                    **evidence,
+                )
             created += 1
         rule.last_run = date.today()
     return {"contract": contract.number, "rules": len(rules), "hits": hits, "created": created}

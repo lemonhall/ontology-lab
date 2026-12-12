@@ -58,7 +58,7 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 
 ## 5. 已经形式化了什么
 
-- **类与属性**：80 个类、703 个属性、129 条对象属性。
+- **类与属性**：81 个类、720 个属性、129 条对象属性。
 - **受控词表**：66 个枚举，跨模块共用（`doc_status`、`item_type`…）。
 - **状态机**：26 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
@@ -394,3 +394,14 @@ P2：
 - **导出**：`/ontology.shacl.ttl` 生成 SHACL；`/ontology.ttl` 与 SHACL 都有 rdflib 解析测试。
 
 截图：[What-if](img/whatif.png)。
+
+## 18. 知识治理（2026-12-12 加入）
+
+按润和白皮书的四处差距补齐：
+
+- **证据**：`meta.evidence` 记录 subject_type/subject_id、来源、定位、摘录、置信度；合同规则命中时自动挂条款/义务/权利。
+- **时间**：规则与术语有 `effective_from/effective_to`；`run` 校验有效期；`/reasoning?as_of=` 按日期看当时有效的规则。
+- **Owner**：术语与规则有 `owner_id` 指向 `auth.user`。
+- **候选/认证区**：术语与规则有 `draft/published/retired`；草稿与未生效规则不能执行。
+
+计划文档：[plan/2026-12-12-knowledge-governance-plan.md](plan/2026-12-12-knowledge-governance-plan.md)。

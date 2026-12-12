@@ -9,6 +9,10 @@
     <p class="subtle">规则是数据：主体实体 + 条件表达式 + 结论。运行后把命中落成推断结果。</p>
   </div>
   <div class="page-actions">
+    <form method="get" action="/reasoning" class="filters">
+      <input type="date" name="as_of" value="{{ as_of }}">
+      <button class="btn" type="submit">按日期看</button>
+    </form>
     <form method="post" action="/reasoning/scan">
       <button class="btn btn-primary" type="submit">运行全部规则</button>
     </form>

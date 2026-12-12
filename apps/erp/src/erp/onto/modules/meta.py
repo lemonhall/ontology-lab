@@ -30,6 +30,10 @@ def register(reg) -> None:
             S("field_name", "字段", max_len=60),
             S("unit", "单位", max_len=20),
             S("owner", "负责人", max_len=40),
+            R("owner_id", "责任人", "auth.user"),
+            E("status", "状态", "rule_status", default="published"),
+            D("effective_from", "生效日期"),
+            D("effective_to", "失效日期"),
         ),
     ))
 
@@ -44,6 +48,10 @@ def register(reg) -> None:
             T("formula", "公式"),
             S("unit", "单位", max_len=20),
             S("owner", "负责人", max_len=40),
+            R("owner_id", "责任人", "auth.user"),
+            E("status", "状态", "rule_status", default="published"),
+            D("effective_from", "生效日期"),
+            D("effective_to", "失效日期"),
         ),
     ))
 
@@ -62,6 +70,8 @@ def register(reg) -> None:
             I("version", "版本", default=1),
             E("status", "状态", "rule_status", default="published"),
             D("effective_from", "生效日期"),
+            D("effective_to", "失效日期"),
+            R("owner_id", "责任人", "auth.user"),
             D("last_run", "最近运行", readonly=True),
         ),
         actions=(
@@ -111,6 +121,21 @@ def register(reg) -> None:
             S("handler_version", "处理器版本", max_len=20),
             T("result", "结果"),
             DT("created_at", "时间"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.evidence", name="证据", module=MODULE_KEY, table="meta_evidence",
+        icon="📎", display="locator",
+        description="支持某条结论的原始记录、定位与摘录。",
+        fields=(
+            S("subject_type", "结论类型", max_len=40),
+            S("subject_id", "结论主键", max_len=64),
+            S("source_type", "来源类型", max_len=60),
+            S("source_id", "来源主键", max_len=64),
+            S("locator", "定位", max_len=80),
+            T("excerpt", "摘录"),
+            I("confidence", "置信度", default=100),
         ),
     ))
 

@@ -636,6 +636,7 @@ class Seeder:
         )
 
     def semantics(self) -> None:
+        admin = self.one("auth.user", username="admin")
         terms = [
             ("客户档案", "客户, 客户主数据, account", "销售对象的主数据", "mdm.customer", "name", ""),
             ("应收未收", "应收账款, 应收, AR", "已开票但尚未收回的金额", "sales.invoice", "total_amount", "元"),
@@ -651,7 +652,9 @@ class Seeder:
         for name, synonyms, definition, entity_key, field_name, unit in terms:
             self.create("meta.term", name=name, synonyms=synonyms,
                         definition=definition, entity_key=entity_key,
-                        field_name=field_name, unit=unit, owner="数据治理组")
+                        field_name=field_name, unit=unit, owner="数据治理组",
+                        owner_id=admin.id if admin else None, status="published",
+                        effective_from=TODAY - timedelta(days=365))
 
         metrics = [
             ("应收未收", "receivable", "已开票未收款合计", "Σ(发票金额 - 已收)", "元"),
@@ -688,6 +691,8 @@ class Seeder:
             created.append(self.create(
                 "meta.rule", name=name, subject=subject, condition=condition,
                 message=message, severity=severity, enabled=True,
+                owner_id=admin.id if admin else None, status="published",
+                effective_from=TODAY - timedelta(days=30),
             ))
         for rule in created:
             try:
@@ -696,6 +701,7 @@ class Seeder:
                 pass
 
     def contracts(self) -> None:
+        admin = self.one("auth.user", username="admin")
         delivery_due = TODAY + timedelta(days=20)
         payment_due = TODAY + timedelta(days=10)
         contract = self.create(
@@ -743,7 +749,9 @@ class Seeder:
         ]
         for name, subject, condition, message, severity in rules:
             self.create("meta.rule", name=name, subject=subject, condition=condition,
-                        message=message, severity=severity, enabled=True)
+                        message=message, severity=severity, enabled=True,
+                        owner_id=admin.id if admin else None, status="published",
+                        effective_from=TODAY - timedelta(days=30))
         try:
             service.apply_action(self.s, "contract.contract", contract.id, "review", "seed")
         except Exception:

@@ -32,7 +32,7 @@
     <button class="btn" type="submit">搜索</button>
   </form>
   <table class="grid compact">
-    <thead><tr><th>术语</th><th>同义词</th><th>定义</th><th>映射</th><th>单位</th></tr></thead>
+    <thead><tr><th>术语</th><th>同义词</th><th>定义</th><th>映射</th><th>单位</th><th>状态</th><th>责任人</th></tr></thead>
     <tbody>
       {% for term in terms %}
       <tr>
@@ -41,9 +41,11 @@
         <td class="small">{{ term.definition or '—' }}</td>
         <td class="small"><code>{{ term.entity_key }}.{{ term.field_name }}</code></td>
         <td class="small">{{ term.unit or '—' }}</td>
+        <td>{% if term.status == 'published' %}<span class="badge badge-ok">已发布</span>{% elif term.status == 'draft' %}<span class="badge">草稿</span>{% else %}<span class="badge badge-bad">{{ term.status }}</span>{% endif %}</td>
+        <td class="small">{{ owners.get(term.owner_id, term.owner or '—') }}</td>
       </tr>
       {% else %}
-      <tr><td colspan="5" class="empty">没有匹配的术语</td></tr>
+      <tr><td colspan="7" class="empty">没有匹配的术语</td></tr>
       {% endfor %}
     </tbody>
   </table>

@@ -8,6 +8,7 @@ useful for an operational demo.
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime
 
 from sqlalchemy import select
@@ -35,6 +36,55 @@ def _minutes_since(value) -> int:
     if isinstance(value, date) and not isinstance(value, datetime):
         return 0
     return int((datetime.now() - value).total_seconds() // 60)
+
+
+def _contract_evidence(session, row, expression: str) -> list[dict]:
+    Clause = MODELS["contract.clause"]
+    kinds = set(re.findall(r"has_clause\('([^']+)'\)", expression))
+    kinds |= set(re.findall(r"clause_contains\('([^']+)'", expression))
+    if not kinds:
+        return []
+    clauses = session.execute(
+        select(Clause).where(Clause.contract_id == row.id)
+    ).scalars()
+    out = []
+    for clause in clauses:
+        if clause.type not in kinds:
+            continue
+        out.append({
+            "source_type": "contract.clause",
+            "source_id": clause.id,
+            "locator": f"第{clause.clause_no}条",
+            "excerpt": (clause.text or "")[:120],
+            "confidence": 100,
+        })
+
+    if "obligation_due" in expression:
+        Obligation = MODELS["contract.obligation"]
+        for ob in session.execute(
+            select(Obligation).where(Obligation.contract_id == row.id)
+        ).scalars():
+            out.append({
+                "source_type": "contract.obligation",
+                "source_id": ob.id,
+                "locator": f"{ob.party}/{ob.kind}",
+                "excerpt": f"{ob.kind} due {ob.due_date}",
+                "confidence": 100,
+            })
+
+    if "right_allows" in expression:
+        Right = MODELS["contract.right"]
+        for right in session.execute(
+            select(Right).where(Right.contract_id == row.id)
+        ).scalars():
+            out.append({
+                "source_type": "contract.right",
+                "source_id": right.id,
+                "locator": f"{right.party}/{right.kind}",
+                "excerpt": f"allowed={right.allowed} notice={right.requires_notice}",
+                "confidence": 100,
+            })
+    return out
 
 
 def _make_helpers(session, row):
@@ -151,5 +201,7 @@ def evaluate(session, rule) -> list[dict]:
         hits.append({
             "object_id": row.id,
             "message": f"{rule.message}（{label}）",
+            "evidence": _contract_evidence(session, row, expression)
+            if rule.subject == "contract.contract" else [],
         })
     return hits
