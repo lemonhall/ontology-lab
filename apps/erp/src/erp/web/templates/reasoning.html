@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}推理机{% endblock %}
+{% block crumbs %}<span>推理机</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Rule-based inference</div>
+    <h1>推理机</h1>
+    <p class="subtle">规则是数据：主体实体 + 条件表达式 + 结论。运行后把命中落成推断结果。</p>
+  </div>
+  <div class="page-actions">
+    <form method="post" action="/reasoning/scan">
+      <button class="btn btn-primary" type="submit">运行全部规则</button>
+    </form>
+    <a class="btn" href="/semantics">语义层</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">规则</div><div class="kpi-value">{{ rules|length }}</div><div class="kpi-hint">声明式</div></div>
+  <div class="kpi"><div class="kpi-label">推断结果</div><div class="kpi-value">{{ findings|length }}</div><div class="kpi-hint">累计</div></div>
+  <div class="kpi {% if open_count %}kpi-warn{% endif %}"><div class="kpi-label">待处理</div><div class="kpi-value">{{ open_count }}</div><div class="kpi-hint">open</div></div>
+</div>
+
+<div class="two-col">
+  <section class="card">
+    <h2>规则</h2>
+    <table class="grid compact">
+      <thead><tr><th>规则</th><th>主体</th><th>严重度</th><th>最近运行</th><th></th></tr></thead>
+      <tbody>
+        {% for rule in rules %}
+        <tr>
+          <td>{{ rule.name }}</td>
+          <td class="small"><code>{{ rule.subject }}</code></td>
+          <td>{% if rule.severity == 'high' %}<span class="badge badge-bad">高</span>{% else %}<span class="badge">{{ rule.severity }}</span>{% endif %}</td>
+          <td class="small">{{ rule.last_run or '—' }}</td>
+          <td>
+            <form method="post" action="/reasoning/run/{{ rule.id }}">
+              <button class="btn btn-sm" type="submit">运行</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>推断结果</h2>
+    <table class="grid compact">
+      <thead><tr><th>结论</th><th>严重度</th><th>状态</th><th>日期</th><th></th></tr></thead>
+      <tbody>
+        {% for finding in findings %}
+        <tr>
+          <td class="small">{{ finding.message }}</td>
+          <td>{% if finding.severity == 'high' %}<span class="badge badge-bad">高</span>{% else %}<span class="badge">{{ finding.severity }}</span>{% endif %}</td>
+          <td>{% if finding.status == 'open' %}<span class="badge badge-info">待处理</span>{% else %}<span class="badge badge-ok">已关闭</span>{% endif %}</td>
+          <td class="small">{{ finding.found_at or '—' }}</td>
+          <td>
+            {% if finding.status == 'open' %}
+            <form method="post" action="/m/meta.finding/{{ finding.id }}/t/close">
+              <button class="btn btn-sm" type="submit">关闭</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">还没有推断结果，点右上角运行规则</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card" style="margin-top:16px">
+  <h2>规则长什么样</h2>
+  <p class="small subtle">条件表达式可用的字段就是实体字段，另有 <code>days_since()</code>、<code>minutes_since()</code>、<code>related_sum()</code> 等辅助函数。命中即生成一条推断结果，重复运行不会重复生成。</p>
+  {% for rule in rules %}
+  <p class="small" style="margin:6px 0"><strong>{{ rule.name }}</strong> · <code>{{ rule.subject }}</code><br>
+    <code class="small">{{ rule.condition }}</code></p>
+  {% endfor %}
+</section>
+{% endblock %}

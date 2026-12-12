@@ -7,7 +7,7 @@ navigation menu and the ontology export preserve this ordering).
 
 from __future__ import annotations
 
-from . import core, mdm, sales, purchase, inventory, production, quality, maintenance, finance, hr, workflow, scm, crm, mes
+from . import core, mdm, sales, purchase, inventory, production, quality, maintenance, finance, hr, workflow, scm, crm, mes, meta
 
 MODULE_LOADERS = (
     core.register,
@@ -24,4 +24,5 @@ MODULE_LOADERS = (
     workflow.register,
     crm.register,
     mes.register,
+    meta.register,
 )

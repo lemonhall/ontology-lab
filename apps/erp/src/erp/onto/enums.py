@@ -229,6 +229,11 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("mes_check_result", "过程检验结果", (
         ("pass", "合格"), ("fail", "不合格"),
     )),
+
+    # ---- semantics / reasoning ------------------------------------------
+    EnumDef("finding_status", "推断状态", (
+        ("open", "待处理"), ("closed", "已关闭"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}语义层{% endblock %}
+{% block crumbs %}<span>语义层</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Semantic layer</div>
+    <h1>语义层</h1>
+    <p class="subtle">业务词对应哪个实体的哪个字段、指标怎么算——写成数据，不靠口口相传。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/reasoning">推理机</a>
+  </div>
+</div>
+
+<div class="kpis">
+  {% for row in metrics %}
+  <div class="kpi">
+    <div class="kpi-label">{{ row.metric.name }}</div>
+    <div class="kpi-value">
+      {% if row.value is none %}—{% else %}{{ row.value }}{{ row.unit }}{% endif %}
+    </div>
+    <div class="kpi-hint">{{ row.metric.formula }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="card">
+  <h2>业务术语</h2>
+  <form method="get" action="/semantics" class="filters">
+    <input type="search" name="q" value="{{ q }}" placeholder="搜术语、同义词、实体…">
+    <button class="btn" type="submit">搜索</button>
+  </form>
+  <table class="grid compact">
+    <thead><tr><th>术语</th><th>同义词</th><th>定义</th><th>映射</th><th>单位</th></tr></thead>
+    <tbody>
+      {% for term in terms %}
+      <tr>
+        <td><strong>{{ term.name }}</strong></td>
+        <td class="small subtle">{{ term.synonyms or '—' }}</td>
+        <td class="small">{{ term.definition or '—' }}</td>
+        <td class="small"><code>{{ term.entity_key }}.{{ term.field_name }}</code></td>
+        <td class="small">{{ term.unit or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">没有匹配的术语</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-top:16px">
+  <h2>本体到表的映射</h2>
+  <p class="small subtle">这张表不是手写的，是从本体注册表实时生成的：实体 → 表、字段数、引用数。</p>
+  <table class="grid compact">
+    <thead><tr><th>实体</th><th>名称</th><th>表</th><th class="num-col">字段</th><th class="num-col">引用</th></tr></thead>
+    <tbody>
+      {% for row in mapping %}
+      <tr><td><code>{{ row.key }}</code></td><td>{{ row.name }}</td><td class="small">{{ row.table }}</td><td class="num-col">{{ row.fields }}</td><td class="num-col">{{ row.relations }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

@@ -624,6 +624,66 @@ class Seeder:
             minutes=0, status="open", note="刀库换刀失败，等待维修",
         )
 
+    def semantics(self) -> None:
+        terms = [
+            ("客户档案", "客户, 客户主数据, account", "销售对象的主数据", "mdm.customer", "name", ""),
+            ("应收未收", "应收账款, 应收, AR", "已开票但尚未收回的金额", "sales.invoice", "total_amount", "元"),
+            ("商机", "销售机会, opportunity", "有金额、阶段与赢率的机会", "crm.opportunity", "amount", "元"),
+            ("停机", "设备停机, downtime", "设备或工作中心的停机事件", "mes.downtime", "minutes", "分钟"),
+            ("安全库存", "库存下限", "触发补货的库存下限", "mdm.item", "safety_stock", ""),
+            ("良率", "合格率, yield", "良品 /（良品 + 报废）", "prod.report", "qty_good", "%"),
+            ("信用额度", "授信额度", "客户可赊销的上限", "mdm.customer", "credit_limit", "元"),
+            ("批次", "lot, 批号", "可追溯到生产与采购的物料批次", "inv.lot", "number", ""),
+            ("OEE", "设备综合效率", "可用率 × 性能 × 良率", "mes.downtime", "minutes", "%"),
+            ("销售管道", "pipeline, 管道", "未赢单商机的加权金额", "crm.opportunity", "amount", "元"),
+        ]
+        for name, synonyms, definition, entity_key, field_name, unit in terms:
+            self.create("meta.term", name=name, synonyms=synonyms,
+                        definition=definition, entity_key=entity_key,
+                        field_name=field_name, unit=unit, owner="数据治理组")
+
+        metrics = [
+            ("应收未收", "receivable", "已开票未收款合计", "Σ(发票金额 - 已收)", "元"),
+            ("库存金额", "inventory_value", "现存量 × 标准成本", "Σ(现存量 × 标准成本)", "元"),
+            ("按期交付率", "otif", "准时收货 / 总收货", "准时收货数 ÷ 收货单数", "%"),
+            ("加权管道", "pipeline_weighted", "未赢单商机按赢率加权", "Σ(金额 × 赢率)", "元"),
+            ("超期工单", "overdue_tickets", "超过 SLA 且未闭环的工单", "count(sla_due < 今天)", "个"),
+        ]
+        for name, code, definition, formula, unit in metrics:
+            self.create("meta.metric", name=name, code=code, definition=definition,
+                        formula=formula, unit=unit, owner="数据治理组")
+
+        rules = [
+            ("工单超 SLA", "crm.ticket",
+             "sla_due and status in ('new','in_progress') and days_since(sla_due) > 0",
+             "工单已超 SLA", "high"),
+            ("客户应收超信用", "mdm.customer",
+             "(related_sum('sales.invoice','customer_id','total_amount',{'status':('posted','partially_paid')})"
+             " - related_sum('sales.invoice','customer_id','paid_amount',{'status':('posted','partially_paid')}))"
+             " > credit_limit > 0",
+             "客户应收超过信用额度", "high"),
+            ("谈判商机停滞", "crm.opportunity",
+             "status == 'negotiation' and days_since(updated_at) > 30",
+             "谈判商机超过 30 天未更新", "normal"),
+            ("停机超时", "mes.downtime",
+             "status == 'open' and minutes_since(started_at) > 60",
+             "停机超过 60 分钟仍未关闭", "high"),
+            ("库存低于安全库存", "mdm.item",
+             "safety_stock and related_sum('inv.move','item_id','qty') < safety_stock",
+             "库存低于安全库存", "normal"),
+        ]
+        created = []
+        for name, subject, condition, message, severity in rules:
+            created.append(self.create(
+                "meta.rule", name=name, subject=subject, condition=condition,
+                message=message, severity=severity, enabled=True,
+            ))
+        for rule in created:
+            try:
+                service.apply_action(self.s, "meta.rule", rule.id, "run", "seed")
+            except Exception:
+                pass
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -743,6 +803,7 @@ def seed(session) -> None:
 
     seeder.operations()
     seeder.mes()
+    seeder.semantics()
 
     # An approval waiting for a human.
     seeder.create(
