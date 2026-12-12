@@ -421,23 +421,6 @@ a:hover { text-decoration: underline; }
 .compliance { margin: 8px 0 14px; padding: 8px 10px; background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; }
 
 
-/* ---------- isometric demo scene ---------- */
-.iso-scene { margin: 0 0 18px; }
-.iso-stage { max-width: 860px; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #eef4fa;
-  box-shadow: inset 0 1px 0 #fff; }
-.iso-svg { display: block; width: 100%; height: auto; }
-.iso-glyph path, .iso-glyph circle { fill: none; stroke: #0f172a; stroke-width: 1.6;
-  stroke-linecap: round; stroke-linejoin: round; }
-.iso-box.active .iso-glyph path, .iso-box.active .iso-glyph circle { stroke: #fff; }
-.iso-label { font: 600 11px/1 "Segoe UI", sans-serif; fill: #0f172a;
-  paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
-.iso-box { animation: isoIn .45s ease both; }
-.iso-box.active .iso-label { fill: #fff; stroke: none; }
-.iso-link { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 7 7; opacity: .7; }
-.iso-link.hot { stroke: #0284c7; stroke-width: 3; opacity: 1; animation: dash 0.8s linear infinite; }
-@keyframes dash { to { stroke-dashoffset: -28; } }
-.iso-paper-label { font: 600 12px "Segoe UI", sans-serif; fill: #92400e; }
-@keyframes isoIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 .demo-enter > * { animation: demoFadeUp .4s ease both; }
 @keyframes demoFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
