@@ -84,3 +84,42 @@ def test_ticket_resolve_requires_resolution(client):
     done = client.post(f"/m/crm.ticket/{ticket_id}/t/resolve")
     assert done.status_code in (200, 303)
     assert client.get(f"/api/crm.ticket/{ticket_id}").json()["status"] == "resolved"
+
+def test_customer_360_renders(client):
+    customer = client.get("/api/mdm.customer?per=1").json()["rows"][0]
+    response = client.get(f"/crm/customer/{customer['id']}")
+    assert response.status_code == 200
+    assert "下一步建议" in response.text
+    assert "时间线" in response.text
+
+    listing = client.get("/crm/customers")
+    assert listing.status_code == 200
+    assert customer["data"]["code"] in listing.text
+
+
+def test_customer_suggest_returns_rules(client):
+    customer = client.get("/api/mdm.customer?per=1").json()["rows"][0]
+    response = client.post(f"/api/actions/mdm.customer/{customer['id']}/suggest")
+    assert response.status_code == 200, response.text
+    suggestions = response.json()["result"]["suggestions"]
+    assert isinstance(suggestions, list)
+    for item in suggestions:
+        assert item["action"] in ("create_lead", "create_activity")
+        assert item["reason"]
+
+
+def test_customer_create_lead_and_activity(client):
+    customer = client.get("/api/mdm.customer?per=1").json()["rows"][0]
+    lead = client.post(
+        f"/api/actions/mdm.customer/{customer['id']}/create_lead",
+        json={"title": "复购回访", "value": 50000},
+    )
+    assert lead.status_code == 200, lead.text
+    assert lead.json()["result"]["lead"].startswith("LD-")
+
+    activity = client.post(
+        f"/api/actions/mdm.customer/{customer['id']}/create_activity",
+        json={"type": "call", "subject": "催收电话", "due_days": 2},
+    )
+    assert activity.status_code == 200, activity.text
+    assert activity.json()["result"]["subject"] == "催收电话"

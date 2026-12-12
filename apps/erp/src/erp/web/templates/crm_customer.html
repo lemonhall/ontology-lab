@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}{{ customer.name }} · 客户 360{% endblock %}
+{% block crumbs %}<a href="/crm">CRM 看板</a><span class="sep">/</span><a href="/crm/customers">客户 360</a><span class="sep">/</span><span>{{ customer.code }}</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Customer 360</div>
+    <h1>{{ customer.name }}</h1>
+    <p class="subtle">{{ customer.code }} · {{ customer.salesperson or '未分配' }} · {{ '启用' if customer.active else '停用' }}</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/m/mdm.customer/{{ customer.id }}">客户档案</a>
+    <a class="btn" href="/crm/customers">全部客户</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">累计开票</div><div class="kpi-value">¥{{ lifetime|money }}</div><div class="kpi-hint">已开票金额</div></div>
+  <div class="kpi {% if open_ar > 0 %}kpi-warn{% endif %}"><div class="kpi-label">应收未收</div><div class="kpi-value">¥{{ open_ar|money }}</div><div class="kpi-hint">posted / 部分收款</div></div>
+  <div class="kpi"><div class="kpi-label">在谈商机</div><div class="kpi-value">¥{{ open_opp_amount|money }}</div><div class="kpi-hint">{{ open_opps|length }} 个</div></div>
+  <div class="kpi {% if open_tickets %}kpi-warn{% endif %}"><div class="kpi-label">待处理工单</div><div class="kpi-value">{{ open_tickets|length }}</div><div class="kpi-hint">new / in_progress</div></div>
+</div>
+
+<div class="two-col">
+  <section class="card">
+    <h2>下一步建议</h2>
+    {% for s in suggestions %}
+    <div class="suggestion">
+      <div class="suggestion-head">
+        <strong>{{ s.title }}</strong>
+        <span class="badge {% if s.priority == 'high' %}badge-bad{% else %}badge-info{% endif %}">{{ s.priority }}</span>
+      </div>
+      <p class="small subtle">{{ s.reason }}</p>
+      <form method="post" action="/m/mdm.customer/{{ customer.id }}/a/{{ s.action }}">
+        {% if s.action == 'create_lead' %}
+        <input type="hidden" name="title" value="{{ s.params.title }}">
+        <input type="hidden" name="value" value="{{ s.params.value }}">
+        <button class="btn btn-sm btn-primary" type="submit">生成线索</button>
+        {% else %}
+        <input type="hidden" name="type" value="{{ s.params.type }}">
+        <input type="hidden" name="subject" value="{{ s.params.subject }}">
+        <input type="hidden" name="due_days" value="{{ s.params.due_days }}">
+        <button class="btn btn-sm btn-primary" type="submit">创建跟进</button>
+        {% endif %}
+      </form>
+    </div>
+    {% else %}
+    <p class="subtle">暂无建议。规则只看客户自己的订单、发票、工单、商机与活动。</p>
+    {% endfor %}
+  </section>
+
+  <section class="card">
+    <h2>时间线</h2>
+    <ul class="timeline">
+      {% for item in timeline %}
+      <li>
+        <span class="timeline-date">{{ item.date }}</span>
+        <span class="badge">{{ item.kind }}</span>
+        <a href="{{ item.link }}">{{ item.title }}</a>
+        <span class="small subtle">{{ item.text }}</span>
+      </li>
+      {% else %}
+      <li class="subtle">还没有记录</li>
+      {% endfor %}
+    </ul>
+  </section>
+</div>
+
+<div class="two-col" style="margin-top:16px">
+  <section class="card">
+    <h2>订单</h2>
+    <table class="grid compact">
+      <thead><tr><th>订单号</th><th>日期</th><th class="num-col">金额</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for o in orders %}
+        <tr><td><a href="/m/sales.order/{{ o.id }}">{{ o.number }}</a></td><td>{{ o.order_date or '—' }}</td><td class="num-col">¥{{ o.total_amount|money }}</td><td>{{ o.status }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">没有订单</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>发票与应收</h2>
+    <table class="grid compact">
+      <thead><tr><th>发票号</th><th>到期</th><th class="num-col">金额</th><th class="num-col">已收</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for i in invoices %}
+        <tr><td><a href="/m/sales.invoice/{{ i.id }}">{{ i.number }}</a></td><td>{{ i.due_date or '—' }}</td><td class="num-col">¥{{ i.total_amount|money }}</td><td class="num-col">¥{{ i.paid_amount|money }}</td><td>{{ i.status }}</td></tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">没有发票</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<div class="two-col" style="margin-top:16px">
+  <section class="card">
+    <h2>商机</h2>
+    <table class="grid compact">
+      <thead><tr><th>商机</th><th class="num-col">金额</th><th>阶段</th><th class="num-col">赢率</th></tr></thead>
+      <tbody>
+        {% for o in opportunities %}
+        <tr><td><a href="/m/crm.opportunity/{{ o.id }}">{{ o.name }}</a></td><td class="num-col">¥{{ o.amount|money }}</td><td>{{ o.status }}</td><td class="num-col">{{ o.probability }}%</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">没有商机</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>工单与联系人</h2>
+    <table class="grid compact">
+      <thead><tr><th>工单</th><th>主题</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for t in tickets %}
+        <tr><td><a href="/m/crm.ticket/{{ t.id }}">{{ t.number }}</a></td><td>{{ t.subject }}</td><td>{{ t.status }}</td></tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">没有工单</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="small subtle" style="margin-top:10px">
+      联系人：{% for c in contacts %}{{ c.name }}{% if c.title %}（{{ c.title }}）{% endif %}{% if not loop.last %}、{% endif %}{% else %}—{% endfor %}
+    </p>
+  </section>
+</div>
+{% endblock %}

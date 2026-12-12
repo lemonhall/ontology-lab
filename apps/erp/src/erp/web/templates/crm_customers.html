@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}客户 360{% endblock %}
+{% block crumbs %}<a href="/crm">CRM 看板</a><span class="sep">/</span><span>客户 360</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Customer 360</div>
+    <h1>客户 360</h1>
+    <p class="subtle">一个客户的订单、应收、商机、工单与活动，放在同一页。</p>
+  </div>
+</div>
+
+<table class="grid">
+  <thead>
+    <tr><th>客户</th><th>销售负责人</th><th class="num-col">应收</th><th class="num-col">在谈商机</th><th class="num-col">待处理工单</th><th></th></tr>
+  </thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td><a href="/crm/customer/{{ row.customer.id }}">{{ row.customer.code }} · {{ row.customer.name }}</a></td>
+      <td>{{ row.customer.salesperson or '—' }}</td>
+      <td class="num-col">¥{{ row.open_ar|money }}</td>
+      <td class="num-col">{{ row.open_opps }}</td>
+      <td class="num-col">{{ row.open_tickets }}</td>
+      <td><a class="btn btn-sm" href="/crm/customer/{{ row.customer.id }}">打开 360</a></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="empty">还没有客户</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

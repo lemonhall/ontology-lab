@@ -97,3 +97,44 @@ def ticket_resolve(ctx) -> dict:
         raise OperationError("请先填写解决方案")
     ctx.row.resolved_at = date.today()
     return {"resolved_at": ctx.row.resolved_at.isoformat()}
+
+@handler("crm.customer_suggest")
+def customer_suggest(ctx) -> dict:
+    from ..crm360 import next_best_actions
+    return {"suggestions": next_best_actions(ctx.session, ctx.row)}
+
+
+@handler("crm.customer_create_lead")
+def customer_create_lead(ctx) -> dict:
+    customer = ctx.row
+    title = str(ctx.param("title") or "").strip()
+    if not title:
+        raise OperationError("建议主题不能为空")
+    lead = ctx.create(
+        "crm.lead",
+        name=customer.name,
+        contact_name=customer.contact,
+        phone=customer.phone,
+        email=customer.email,
+        source="referral",
+        estimated_value=ctx.param("value") or 0,
+        rating="warm",
+        owner=customer.salesperson or "",
+        note=title,
+    )
+    return {"lead": lead.number, "lead_id": lead.id, "title": title}
+
+
+@handler("crm.customer_create_activity")
+def customer_create_activity(ctx) -> dict:
+    customer = ctx.row
+    days = int(ctx.param("due_days") or 3)
+    activity = ctx.create(
+        "crm.activity",
+        type=ctx.param("type") or "call",
+        subject=str(ctx.param("subject") or "客户跟进"),
+        customer_id=customer.id,
+        due_date=date.today() + timedelta(days=days),
+        owner=customer.salesperson or "",
+    )
+    return {"activity_id": activity.id, "subject": activity.subject}

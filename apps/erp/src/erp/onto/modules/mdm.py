@@ -7,7 +7,7 @@ plus a set of versioned structures (BOM, routing) built on top of it.
 
 from __future__ import annotations
 
-from ..model import Action, B, D, E, Entity, I, M, Q, R, S, T
+from ..model import Action, ActionParam, B, D, E, Entity, I, M, Q, R, S, T
 
 MODULE_KEY = "mdm"
 
@@ -197,6 +197,27 @@ def register(reg) -> None:
             M("credit_limit", "信用额度", default=0),
             S("salesperson", "销售负责人", max_len=40),
             B("active", "启用", default=True),
+        ),
+        actions=(
+            Action("suggest", "下一步建议", handler="crm.customer_suggest",
+                   description="按规则给出催收、回访、复购、推进商机等建议。"),
+            Action("create_lead", "生成线索", handler="crm.customer_create_lead",
+                   description="把建议落成一条线索，交给销售跟进。",
+                   params=(
+                       ActionParam("title", "建议主题", type="str"),
+                       ActionParam("value", "预估金额", type="money", required=False),
+                   )),
+            Action("create_activity", "创建跟进活动", handler="crm.customer_create_activity",
+                   description="创建电话/拜访/会议等跟进活动。",
+                   params=(
+                       ActionParam("type", "活动类型", type="enum",
+                                   choices=(("call", "电话"), ("visit", "拜访"),
+                                            ("email", "邮件"), ("meeting", "会议"),
+                                            ("task", "任务"))),
+                       ActionParam("subject", "主题", type="str"),
+                       ActionParam("due_days", "几天后", type="int",
+                                   required=False, default=3, min=0, max=30),
+                   )),
         ),
     ))
 

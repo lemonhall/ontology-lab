@@ -7,6 +7,7 @@ from decimal import Decimal
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 
+from ..crm360 import customer_360
 from ..engine.models import MODELS
 from .deps import current_user, db_session
 from .templating import render
@@ -64,3 +65,47 @@ def crm_dashboard(request: Request, session=Depends(db_session), user=Depends(cu
         ticket_count=len(open_tickets),
         urgent_tickets=len([t for t in open_tickets if t.severity in ("high", "urgent")]),
     )
+
+
+@router.get("/crm/customers")
+def customer_list(request: Request, session=Depends(db_session), user=Depends(current_user)):
+    Customer = MODELS["mdm.customer"]
+    Invoice = MODELS["sales.invoice"]
+    Opportunity = MODELS["crm.opportunity"]
+    Ticket = MODELS["crm.ticket"]
+
+    customers = list(session.execute(select(Customer).order_by(Customer.code)).scalars())
+    invoices = list(session.execute(select(Invoice)).scalars())
+    opportunities = list(session.execute(select(Opportunity)).scalars())
+    tickets = list(session.execute(select(Ticket)).scalars())
+
+    def open_ar(customer_id):
+        return sum(
+            (_dec(i.total_amount) - _dec(i.paid_amount)
+             for i in invoices
+             if i.customer_id == customer_id and i.status in ("posted", "partially_paid")),
+            Decimal("0"),
+        )
+
+    rows = []
+    for customer in customers:
+        rows.append({
+            "customer": customer,
+            "open_ar": open_ar(customer.id),
+            "open_opps": len([o for o in opportunities
+                              if o.customer_id == customer.id and o.status not in ("won", "lost")]),
+            "open_tickets": len([t for t in tickets
+                                 if t.customer_id == customer.id and t.status in ("new", "in_progress")]),
+        })
+    return render(request, session, "crm_customers.html", rows=rows)
+
+
+@router.get("/crm/customer/{customer_id}")
+def customer_detail(customer_id: str, request: Request,
+                    session=Depends(db_session), user=Depends(current_user)):
+    Customer = MODELS["mdm.customer"]
+    customer = session.get(Customer, customer_id)
+    if customer is None:
+        return render(request, session, "error.html", status_code=404,
+                      code=404, message="客户不存在")
+    return render(request, session, "crm_customer.html", **customer_360(session, customer))
