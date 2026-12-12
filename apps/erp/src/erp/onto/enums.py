@@ -234,6 +234,16 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("finding_status", "推断状态", (
         ("open", "待处理"), ("closed", "已关闭"),
     )),
+    EnumDef("execution_status", "执行状态", (
+        ("ok", "成功"), ("error", "失败"),
+    )),
+    EnumDef("pending_status", "待确认状态", (
+        ("pending", "待确认"), ("confirmed", "已确认"),
+        ("cancelled", "已取消"), ("expired", "已过期"),
+    )),
+    EnumDef("rule_status", "规则状态", (
+        ("draft", "草稿"), ("published", "已发布"), ("retired", "已停用"),
+    )),
 
     # ---- contract --------------------------------------------------------
     EnumDef("contract_direction", "合同方向", (

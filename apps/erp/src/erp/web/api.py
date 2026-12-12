@@ -123,23 +123,51 @@ def api_object_actions(key: str, ident: str, session=Depends(db_session)):
     }
 
 
+async def _json_body(request: Request) -> dict:
+    body = await request.body()
+    if not body:
+        return {}
+    try:
+        payload = await request.json()
+    except Exception:
+        raise HTTPException(status_code=400, detail="body must be a JSON object")
+    if not isinstance(payload, dict):
+        raise HTTPException(status_code=400, detail="body must be a JSON object")
+    return payload
+
+
+@router.post("/actions/pending/{pending_id}/confirm")
+def api_confirm_pending(pending_id: str, session=Depends(db_session)):
+    try:
+        return service.confirm_pending(session, pending_id, "api")
+    except ValidationError as exc:
+        return JSONResponse({"errors": exc.errors}, status_code=422)
+    except OperationError as exc:
+        return JSONResponse({"error": str(exc)}, status_code=400)
+
+
+@router.post("/actions/{key}/{ident}/{name}/validate")
+async def api_validate_action(key: str, ident: str, name: str, request: Request,
+                              session=Depends(db_session)):
+    entity = _entity_or_404(key)
+    if repo.get(session, key, ident) is None:
+        raise HTTPException(status_code=404, detail="not found")
+    payload = await _json_body(request)
+    return service.preflight(session, key, ident, name, payload, "api")
+
+
 @router.post("/actions/{key}/{ident}/{name}")
 async def api_run_action(key: str, ident: str, name: str, request: Request,
                          session=Depends(db_session)):
     entity = _entity_or_404(key)
     if repo.get(session, key, ident) is None:
         raise HTTPException(status_code=404, detail="not found")
-    payload = {}
-    body = await request.body()
-    if body:
-        try:
-            payload = await request.json()
-        except Exception:
-            raise HTTPException(status_code=400, detail="body must be a JSON object")
-        if not isinstance(payload, dict):
-            raise HTTPException(status_code=400, detail="body must be a JSON object")
+    payload = await _json_body(request)
+    request_id = payload.pop("_request_id", None)
+    confirmed = bool(payload.pop("_confirmed", False))
     try:
-        result = service.apply_action(session, key, ident, name, payload, "api")
+        result = service.apply_action(session, key, ident, name, payload, "api",
+                                      request_id=request_id, confirmed=confirmed)
     except ValidationError as exc:
         return JSONResponse({"errors": exc.errors}, status_code=422)
     except OperationError as exc:

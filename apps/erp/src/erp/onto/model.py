@@ -140,6 +140,7 @@ class Action:
     confirm: str = ""
     primary: bool = False
     danger: bool = False
+    requires_confirmation: bool = False
 
 
 @dataclass(frozen=True)

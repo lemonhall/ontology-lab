@@ -391,3 +391,11 @@ a:hover { text-decoration: underline; }
 .timeline-date { color: var(--ink-mute); font-variant-numeric: tabular-nums; width: 86px; flex: none; }
 .btn-sm { padding: 3px 9px; font-size: 12px; }
 @media (max-width: 1100px) { .two-col { grid-template-columns: 1fr; } }
+
+/* ---------- what-if ---------- */
+.whatif-form { display: grid; grid-template-columns: repeat(2, minmax(220px, 1fr)); gap: 12px 16px; align-items: end; }
+.whatif-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-soft); }
+.whatif-form input, .whatif-form select, .whatif-form textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.whatif-form textarea { grid-column: 1 / -1; }
+.whatif-form button { justify-self: start; }
+@media (max-width: 900px) { .whatif-form { grid-template-columns: 1fr; } }

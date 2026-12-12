@@ -7,8 +7,11 @@ can be developed independently of the engine.
 
 from __future__ import annotations
 
+import hashlib
+import inspect
+import json
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from sqlalchemy import select
@@ -29,7 +32,21 @@ def _ensure_flows() -> None:
     global _flows_loaded
     if not _flows_loaded:
         import erp.flows  # noqa: F401
+        _validate_handlers()
         _flows_loaded = True
+
+
+def _validate_handlers() -> None:
+    missing = []
+    for entity in REGISTRY.entities.values():
+        for transition in entity.transitions:
+            if transition.handler and transition.handler not in HANDLERS:
+                missing.append(f"{entity.key}.{transition.event} -> {transition.handler}")
+        for action in entity.actions:
+            if action.handler not in HANDLERS:
+                missing.append(f"{entity.key}.{action.name} -> {action.handler}")
+    if missing:
+        raise OperationError("未注册的处理器：" + "；".join(missing))
 
 
 def handler(name: str):
@@ -76,8 +93,85 @@ class Ctx:
         raise OperationError(message)
 
 
-def apply_transition(session, key: str, ident: str, event: str, actor: str = "system"):
+def _jsonable(value):
+    if isinstance(value, Decimal):
+        return str(value)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    return value
+
+
+def _snapshot(session, key: str, ident: str) -> dict:
+    entity = REGISTRY.get(key)
+    row = repo.get_or_raise(session, key, ident)
+    raw = repo.raw_values(entity, row)
+    return {name: _jsonable(value) for name, value in raw.items()}
+
+
+def _diff(before: dict, after: dict) -> dict:
+    return {
+        name: {"before": before.get(name), "after": after.get(name)}
+        for name in after if before.get(name) != after.get(name)
+    }
+
+
+def _handler_version(fn) -> str:
+    try:
+        source = inspect.getsource(fn)
+    except (OSError, TypeError):
+        return ""
+    return hashlib.sha1(source.encode("utf-8")).hexdigest()[:12]
+
+
+def _record_execution(session, *, entity_key: str, object_id: str, action: str,
+                      kind: str, actor: str, params: dict, before: dict,
+                      after: dict, request_id: str | None, handler_version: str,
+                      result: dict, error: str | None = None):
+    return repo.create(session, "meta.execution", {
+        "entity_key": entity_key,
+        "object_id": object_id,
+        "action": action,
+        "kind": kind,
+        "actor": actor,
+        "params": json.dumps(params, ensure_ascii=False, default=str),
+        "before": json.dumps(before, ensure_ascii=False, default=str),
+        "after": json.dumps(after, ensure_ascii=False, default=str),
+        "status": "error" if error else "ok",
+        "error": error or "",
+        "request_id": request_id or None,
+        "handler_version": handler_version,
+        "result": json.dumps(result, ensure_ascii=False, default=str),
+        "created_at": datetime.now(),
+    }, "system")
+
+
+def _replay(session, request_id: str | None):
+    if not request_id:
+        return None
+    Execution = MODELS["meta.execution"]
+    row = session.execute(
+        select(Execution).where(
+            Execution.request_id == request_id, Execution.status == "ok",
+        )
+    ).scalars().first()
+    if row is None:
+        return None
+    after = json.loads(row.after or "{}")
+    return {
+        "kind": row.kind,
+        "name": row.action,
+        "status": after.get("status"),
+        "result": json.loads(row.result or "{}"),
+        "replay": True,
+    }
+
+
+def apply_transition(session, key: str, ident: str, event: str, actor: str = "system",
+                     request_id: str | None = None, confirmed: bool = False):
     _ensure_flows()
+    replay = _replay(session, request_id)
+    if replay is not None:
+        return replay
     entity = REGISTRY.get(key)
     row = repo.get_or_raise(session, key, ident)
     current = getattr(row, "status", None)
@@ -90,8 +184,10 @@ def apply_transition(session, key: str, ident: str, event: str, actor: str = "sy
         labels = "、".join(t.label for t in entity.transitions_from(current)) or "无"
         raise OperationError(f"当前状态不允许该操作。可用动作：{labels}")
 
+    before = _snapshot(session, key, ident)
     ctx = Ctx(session, actor, entity, row, event)
     outcome: dict = {}
+    fn = None
     if match.handler:
         fn = HANDLERS.get(match.handler)
         if fn is None:
@@ -104,6 +200,13 @@ def apply_transition(session, key: str, ident: str, event: str, actor: str = "sy
     session.flush()
     write_audit(session, actor, key, ident, f"transition:{event}",
                 {"from": current, "to": match.to})
+    after = _snapshot(session, key, ident)
+    _record_execution(
+        session, entity_key=key, object_id=ident, action=event, kind="transition",
+        actor=actor, params={"from": current, "to": match.to}, before=before,
+        after=after, request_id=request_id,
+        handler_version=_handler_version(fn) if fn else "", result=outcome,
+    )
     return {"kind": "transition", "name": event, "status": row.status,
             "label": match.label, "result": outcome}
 
@@ -149,9 +252,13 @@ def _validate_params(entity: Entity, action: Action, raw: dict) -> dict:
 
 
 def apply_action(session, key: str, ident: str, name: str, params: dict | None = None,
-                 actor: str = "system") -> dict:
+                 actor: str = "system", request_id: str | None = None,
+                 confirmed: bool = False) -> dict:
     """Execute either a transition event or a free action by name."""
     _ensure_flows()
+    replay = _replay(session, request_id)
+    if replay is not None:
+        return replay
     entity = REGISTRY.get(key)
     row = repo.get_or_raise(session, key, ident)
     current = getattr(row, "status", None)
@@ -167,7 +274,8 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
                 entity.state(s).label if entity.state(s) else s for s in transition.sources
             )
             raise OperationError(f"当前状态不允许「{transition.label}」，需要：{allowed}")
-        return apply_transition(session, key, ident, name, actor)
+        return apply_transition(session, key, ident, name, actor,
+                                request_id=request_id, confirmed=confirmed)
 
     action = entity.action(name)
     if action is None:
@@ -184,6 +292,26 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
             if repo.get(session, p.ref, values[p.name]) is None:
                 raise ValidationError({p.name: "引用的记录不存在"})
 
+    if action.requires_confirmation and not confirmed:
+        pending = repo.create(session, "meta.pending_action", {
+            "entity_key": key,
+            "object_id": ident,
+            "action": name,
+            "params": json.dumps({k: str(v) for k, v in values.items()},
+                                 ensure_ascii=False),
+            "request_id": request_id or None,
+            "status": "pending",
+            "requested_by": actor,
+            "created_at": datetime.now(),
+            "expires_at": datetime.now() + timedelta(minutes=10),
+        }, actor)
+        return {
+            "kind": "pending", "name": name, "label": action.label,
+            "pending_id": pending.id, "number": pending.number,
+            "expires_at": pending.expires_at.isoformat() if pending.expires_at else None,
+        }
+
+    before = _snapshot(session, key, ident)
     ctx = Ctx(session, actor, entity, row, name, params=values)
     fn = HANDLERS.get(action.handler)
     if fn is None:
@@ -197,8 +325,57 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
         "params": {k: str(v) for k, v in values.items()},
         "result": result,
     })
+    after = _snapshot(session, key, ident)
+    _record_execution(
+        session, entity_key=key, object_id=ident, action=name, kind="action",
+        actor=actor, params={k: _jsonable(v) for k, v in values.items()},
+        before=before, after=after, request_id=request_id,
+        handler_version=_handler_version(fn), result=result,
+    )
     return {"kind": "action", "name": name, "status": getattr(row, "status", None),
             "label": action.label, "result": result}
+
+
+def preflight(session, key: str, ident: str, name: str, params: dict | None = None,
+              actor: str = "preflight") -> dict:
+    """Run the real write path inside a SAVEPOINT, then roll it back."""
+    entity = REGISTRY.get(key)
+    before = _snapshot(session, key, ident)
+    savepoint = session.begin_nested()
+    try:
+        result = apply_action(session, key, ident, name, params or {}, actor,
+                              confirmed=True)
+        after = _snapshot(session, key, ident)
+        diff = _diff(before, after)
+        savepoint.rollback()
+        return {"ok": True, "diff": diff, "result": result,
+                "before": before, "after": after}
+    except (OperationError, ValidationError) as exc:
+        savepoint.rollback()
+        return {"ok": False, "error": str(exc), "diff": {},
+                "before": before, "after": before}
+
+
+def confirm_pending(session, pending_id: str, actor: str = "system") -> dict:
+    Pending = MODELS["meta.pending_action"]
+    pending = session.get(Pending, pending_id)
+    if pending is None:
+        raise OperationError("待确认动作不存在")
+    if pending.status != "pending":
+        raise OperationError(f"待确认动作状态为 {pending.status}，不能确认")
+    if pending.expires_at and datetime.now() > pending.expires_at:
+        pending.status = "expired"
+        session.flush()
+        raise OperationError("待确认动作已过期")
+    result = apply_action(
+        session, pending.entity_key, pending.object_id, pending.action,
+        json.loads(pending.params or "{}"), actor,
+        request_id=pending.request_id, confirmed=True,
+    )
+    pending.status = "confirmed"
+    pending.result = json.dumps(result, ensure_ascii=False, default=str)
+    session.flush()
+    return result
 
 
 def param_json(p) -> dict:

@@ -53,6 +53,7 @@ def register(reg) -> None:
             Action(
                 "block", "冻结批次", handler="inventory.lot_block",
                 description="把批次状态改为冻结，出库时会被排除。",
+                requires_confirmation=True,
                 params=(
                     ActionParam("reason", "冻结原因", type="str", required=False),
                 ),

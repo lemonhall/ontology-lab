@@ -13,6 +13,7 @@
 | 3 | [2026-12-12-contract-ontology.md](2026-12-12-contract-ontology.md) | 合同体检怎么跑起来：从 PDF 到三条规则 | 约 4000 | 草稿 |
 | 4 | [2026-12-12-operational-ontology-comparison.md](2026-12-12-operational-ontology-comparison.md) | 什么是操作本体：P 社、远行、Datablau 与一套实验的对照（含免责） | 约 4300 | 可发 |
 | 5 | [2026-12-12-operational-ontology-landscape.md](2026-12-12-operational-ontology-landscape.md) | 操作本体的商业与开源现状：谁做到了，谁还差哪层（含免责） | 约 4500 | 可发 |
+| 6 | [2026-12-12-runtime-hardening.md](2026-12-12-runtime-hardening.md) | 给 MVC 小白讲清楚：运行时加固改了什么，值在哪 | 约 5500 | 可发 |
 
 ## 原稿（保留用于追溯）
 

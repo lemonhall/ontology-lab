@@ -58,8 +58,8 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 
 ## 5. 已经形式化了什么
 
-- **类与属性**：77 个类、667 个属性、129 条对象属性。
-- **受控词表**：62 个枚举，跨模块共用（`doc_status`、`item_type`…）。
+- **类与属性**：79 个类、697 个属性、129 条对象属性。
+- **受控词表**：65 个枚举，跨模块共用（`doc_status`、`item_type`…）。
 - **状态机**：26 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
 - **派生规则**：行金额、盘点差异、工资实发。
@@ -371,3 +371,23 @@ message: 停机超过 60 分钟仍未关闭
 演示：`/demo/contract`。
 
 截图：[合同体检](img/contract.png)。
+
+## 17. 运行时加固（2026-12-12 加入）
+
+P0：
+
+- **preflight**：`service.preflight()` 在 `SAVEPOINT` 里跑真实写入，再回滚；`POST /api/actions/{key}/{id}/{action}/validate` 返回 before/after diff。页面 `/whatif`。
+- **执行事件**：`meta.execution` 记录 entity/object/action/kind/actor/params/before/after/status/request_id/handler_version/result；`request_id` 唯一，重复请求直接回放。
+- **声明校验**：加载时校验处理器是否注册、迁移事件/状态是否重复；注册表原有 ref/enum/state 校验继续生效。
+
+P1：
+
+- **待确认动作**：`Action.requires_confirmation=True` 时先落 `meta.pending_action`（10 分钟过期），`POST /api/actions/pending/{id}/confirm` 才执行。`inv.lot.block` 已启用。
+- **规则版本**：`meta.rule` 增加 version/status/effective_from；finding 记录 `rule_version`。
+
+P2：
+
+- **What-if**：`/whatif` 选实体、对象、动作，跑 preflight 看 diff。
+- **导出**：`/ontology.shacl.ttl` 生成 SHACL；`/ontology.ttl` 与 SHACL 都有 rdflib 解析测试。
+
+截图：[What-if](img/whatif.png)。

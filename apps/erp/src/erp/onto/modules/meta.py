@@ -10,7 +10,7 @@ Two things live here:
 
 from __future__ import annotations
 
-from ..model import Action, B, D, E, Entity, I, M, Q, R, S, T, State, Transition
+from ..model import Action, B, D, DT, E, Entity, I, M, Q, R, S, T, State, Transition
 
 MODULE_KEY = "meta"
 
@@ -59,6 +59,9 @@ def register(reg) -> None:
             T("message", "结论模板"),
             E("severity", "严重度", "ticket_severity", default="normal"),
             B("enabled", "启用", default=True),
+            I("version", "版本", default=1),
+            E("status", "状态", "rule_status", default="published"),
+            D("effective_from", "生效日期"),
             D("last_run", "最近运行", readonly=True),
         ),
         actions=(
@@ -79,10 +82,53 @@ def register(reg) -> None:
             E("severity", "严重度", "ticket_severity", default="normal"),
             E("status", "状态", "finding_status", default="open"),
             D("found_at", "发现日期"),
+            I("rule_version", "规则版本", default=1),
         ),
         states=(State("open", "待处理", "warn"), State("closed", "已关闭", "ok")),
         initial_state="open",
         transitions=(
             Transition("close", "关闭", "closed", ("open",), primary=True),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.execution", name="执行记录", module=MODULE_KEY, table="meta_execution",
+        icon="🧾", display="number", numbering="EX",
+        description="每次 Action/Transition 的结构化事件：前后快照、参数、幂等键。",
+        fields=(
+            S("number", "编号", max_len=32, readonly=True),
+            S("entity_key", "实体", max_len=60),
+            S("object_id", "对象", max_len=64),
+            S("action", "动作", max_len=60),
+            S("kind", "类型", max_len=20),
+            S("actor", "操作人", max_len=40),
+            T("params", "参数"),
+            T("before", "执行前"),
+            T("after", "执行后"),
+            E("status", "状态", "execution_status", default="ok"),
+            T("error", "错误"),
+            S("request_id", "请求号", max_len=64, unique=True),
+            S("handler_version", "处理器版本", max_len=20),
+            T("result", "结果"),
+            DT("created_at", "时间"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.pending_action", name="待确认动作", module=MODULE_KEY, table="meta_pending_action",
+        icon="⏳", display="number", numbering="PA",
+        description="不可逆动作先落待确认，确认后才真正执行。",
+        fields=(
+            S("number", "编号", max_len=32, readonly=True),
+            S("entity_key", "实体", max_len=60),
+            S("object_id", "对象", max_len=64),
+            S("action", "动作", max_len=60),
+            T("params", "参数"),
+            S("request_id", "请求号", max_len=64, unique=True),
+            E("status", "状态", "pending_status", default="pending"),
+            S("requested_by", "发起人", max_len=40),
+            DT("created_at", "创建时间"),
+            DT("expires_at", "过期时间"),
+            T("result", "结果"),
         ),
     ))

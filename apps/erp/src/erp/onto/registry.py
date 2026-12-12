@@ -102,11 +102,17 @@ class Registry:
 
             if e.states:
                 keys = {s.key for s in e.states}
+                if len(keys) != len(e.states):
+                    raise RegistryError(f"{e.key}: duplicate state key")
                 if e.initial_state not in keys:
                     raise RegistryError(f"{e.key}: initial_state not in states")
                 if "status" not in names:
                     raise RegistryError(f"{e.key}: stateful entity needs a 'status' field")
+                seen_events: set[str] = set()
                 for t in e.transitions:
+                    if t.event in seen_events:
+                        raise RegistryError(f"{e.key}: duplicate transition {t.event}")
+                    seen_events.add(t.event)
                     if t.to not in keys:
                         raise RegistryError(f"{e.key}.{t.event}: target state {t.to} unknown")
                     for s in t.sources:

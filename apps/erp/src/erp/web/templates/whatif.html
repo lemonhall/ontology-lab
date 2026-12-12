@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}What-if{% endblock %}
+{% block crumbs %}<span>What-if</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Preflight</div>
+    <h1>What-if</h1>
+    <p class="subtle">跑真实的写入路径，再回滚。看到的是“如果执行会怎样”，不是另一套模拟逻辑。</p>
+  </div>
+</div>
+
+<section class="card">
+  <h2>试跑一个动作</h2>
+  <form method="post" action="/whatif" class="whatif-form">
+    <label>实体
+      <select name="entity">
+        {% for key in entities %}
+        <option value="{{ key }}" {% if form.entity == key %}selected{% endif %}>{{ key }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>对象 id
+      <input type="text" name="ident" value="{{ form.ident or '' }}" placeholder="对象主键">
+    </label>
+    <label>动作
+      <input type="text" name="action" value="{{ form.action or '' }}" placeholder="如 close / apply_discount">
+    </label>
+    <label>参数（JSON）
+      <textarea name="params" rows="3">{{ form.params or '{}' }}</textarea>
+    </label>
+    <button class="btn btn-primary" type="submit">试跑</button>
+  </form>
+</section>
+
+{% if result %}
+<section class="card" style="margin-top:16px">
+  <h2>结果</h2>
+  {% if result.ok %}
+  <p class="small"><span class="badge badge-ok">可执行</span> 变更字段 {{ result.diff|length }} 个</p>
+  <table class="grid compact">
+    <thead><tr><th>字段</th><th>执行前</th><th>执行后</th></tr></thead>
+    <tbody>
+      {% for name, change in result.diff.items() %}
+      <tr><td><code>{{ name }}</code></td><td class="small">{{ change.before }}</td><td class="small">{{ change.after }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="small subtle" style="margin-top:8px">返回：<code>{{ result.result.result|tojson }}</code></p>
+  {% else %}
+  <p class="small"><span class="badge badge-bad">会被拒绝</span> {{ result.error }}</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="card" style="margin-top:16px">
+  <h2>最近执行</h2>
+  <table class="grid compact">
+    <thead><tr><th>时间</th><th>实体</th><th>动作</th><th>状态</th><th>处理器版本</th></tr></thead>
+    <tbody>
+      {% for row in executions %}
+      <tr>
+        <td class="small">{{ row.created_at.strftime('%m-%d %H:%M') if row.created_at else '—' }}</td>
+        <td class="small"><code>{{ row.entity_key }}</code></td>
+        <td class="small">{{ row.action }}</td>
+        <td>{% if row.status == 'ok' %}<span class="badge badge-ok">成功</span>{% else %}<span class="badge badge-bad">失败</span>{% endif %}</td>
+        <td class="small">{{ row.handler_version or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">还没有执行记录</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

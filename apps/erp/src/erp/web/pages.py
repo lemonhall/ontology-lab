@@ -645,6 +645,40 @@ def ontology_ttl():
     return PlainTextResponse("\n".join(lines))
 
 
+@router.get("/ontology.shacl.ttl", response_class=PlainTextResponse)
+def ontology_shacl():
+    lines = [
+        "@prefix erp: <https://ontology-lab.local/erp#> .",
+        "@prefix sh: <http://www.w3.org/ns/shacl#> .",
+        "@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .",
+        "",
+    ]
+    for entity in REGISTRY.entities.values():
+        cls = entity.key.replace(".", "_")
+        blocks = []
+        for f in entity.fields:
+            if f.name == "number":
+                continue
+            parts = [f"sh:path erp:{cls}_{f.name}"]
+            if f.type == "ref":
+                parts.append("sh:class erp:" + f.ref.replace(".", "_"))
+            else:
+                xsd = {"int": "xsd:integer", "money": "xsd:decimal", "qty": "xsd:decimal",
+                       "decimal": "xsd:decimal", "bool": "xsd:boolean", "date": "xsd:date",
+                       "datetime": "xsd:dateTime"}.get(f.type, "xsd:string")
+                parts.append(f"sh:datatype {xsd}")
+            if f.required:
+                parts.append("sh:minCount 1")
+            if f.type == "enum" and f.enum and f.enum in REGISTRY.enums:
+                values = " ".join(f'"{key}"' for key, _ in REGISTRY.enums[f.enum].values)
+                parts.append(f"sh:in ( {values} )")
+            blocks.append("sh:property [ " + " ; ".join(parts) + " ]")
+        body = " ;\n        ".join(blocks) if blocks else 'sh:description "no properties"'
+        lines.append(f"erp:{cls}Shape a sh:NodeShape ;\n    sh:targetClass erp:{cls} ;\n        {body} .")
+        lines.append("")
+    return PlainTextResponse("\n".join(lines))
+
+
 # ---------------------------------------------------------------------------
 # misc
 # ---------------------------------------------------------------------------

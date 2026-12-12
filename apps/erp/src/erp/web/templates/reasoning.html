@@ -26,13 +26,14 @@
   <section class="card">
     <h2>规则</h2>
     <table class="grid compact">
-      <thead><tr><th>规则</th><th>主体</th><th>严重度</th><th>最近运行</th><th></th></tr></thead>
+      <thead><tr><th>规则</th><th>主体</th><th>版本</th><th>状态</th><th>最近运行</th><th></th></tr></thead>
       <tbody>
         {% for rule in rules %}
         <tr>
           <td>{{ rule.name }}</td>
           <td class="small"><code>{{ rule.subject }}</code></td>
-          <td>{% if rule.severity == 'high' %}<span class="badge badge-bad">高</span>{% else %}<span class="badge">{{ rule.severity }}</span>{% endif %}</td>
+          <td class="small">v{{ rule.version or 1 }}</td>
+          <td><span class="badge">{{ rule.status or 'published' }}</span></td>
           <td class="small">{{ rule.last_run or '—' }}</td>
           <td>
             <form method="post" action="/reasoning/run/{{ rule.id }}">
