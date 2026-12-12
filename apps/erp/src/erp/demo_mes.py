@@ -74,7 +74,7 @@ def goto(session, step: int) -> dict:
         payload.update(
             title="第 2 步：停机事件",
             lead=(
-                f"{downtime.number}：{downtime.reason}，开始于 {downtime.started_at.strftime('%H:%M')}，"
+                f"{downtime.number}：{ {'breakdown': '设备故障', 'changeover': '换型', 'material': '缺料'}.get(downtime.reason, downtime.reason) }，开始于 {downtime.started_at.strftime('%H:%M')}，"
                 f"工作中心 {session.get(MODELS['mdm.work_center'], downtime.work_center_id).code}。"
             ),
             tool={"name": "get_object", "args": {"entity": "mes.downtime", "id": downtime.number}},

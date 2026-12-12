@@ -56,7 +56,7 @@ def goto(session, step: int) -> dict:
         payload.update(
             title="第 1 步：客诉进入",
             lead=(
-                f"客户 {customer.name if customer else ''} 投诉 {ncr.qty} 台产品异响。"
+                f"客户 {customer.name if customer else ''} 投诉 {float(ncr.qty):g} 台产品异响。"
                 "不合格报告不是一段聊天记录：它挂着批次、发货单、客户，都是本体里的引用。"
             ),
             tool={"name": "get_object", "args": {"entity": "qm.ncr"}},
