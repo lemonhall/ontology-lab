@@ -102,4 +102,38 @@ def figure_for(session, key: str, step: int) -> dict | None:
          "hot": i == min(step, len(labels) - 1)}
         for i, ((icon, label), (sub, value)) in enumerate(zip(labels, values))
     ]
-    return {"nodes": nodes, "caption": caption}
+    rows = []
+    try:
+        if key == "atp":
+            Order = MODELS["sales.order"]
+            for o in session.execute(select(Order).limit(3)).scalars():
+                rows.append([o.number, str(getattr(o, "total_amount", "")), str(getattr(o, "status", ""))])
+        elif key == "supplier":
+            Sup = MODELS["mdm.supplier"]
+            for s in session.execute(select(Sup).limit(4)).scalars():
+                rows.append([s.name, str(getattr(s, "on_time_rate", "—")), str(getattr(s, "quality_rate", "—"))])
+        elif key == "crm":
+            Lead = MODELS["crm.lead"]
+            for l in session.execute(select(Lead).limit(4)).scalars():
+                rows.append([l.company or l.name or l.id[:6], str(l.status)])
+        elif key == "mes":
+            D = MODELS["mes.downtime"]
+            WC = MODELS.get("mdm.work_center")
+            for d in session.execute(select(D).limit(4)).scalars():
+                wc = session.get(WC, d.work_center_id) if WC and d.work_center_id else None
+                rows.append([wc.code if wc else "—", str(getattr(d, "minutes", "—")), str(d.status)])
+        elif key == "governance":
+            R = MODELS["meta.rule"]
+            for r in session.execute(select(R).limit(4)).scalars():
+                rows.append([r.name, r.status or "draft", f"v{r.version or 1}"])
+        elif key == "model":
+            A = MODELS["meta.annotation"]
+            for a in session.execute(select(A).limit(4)).scalars():
+                rows.append([f"{a.entity_key}.{a.field_name}", a.alias or "—", a.standard_code or "—"])
+        elif key == "ontology":
+            C = MODELS["meta.competency_question"]
+            for c in session.execute(select(C).limit(4)).scalars():
+                rows.append([c.code, c.question[:28], c.status])
+    except Exception:
+        rows = []
+    return {"nodes": nodes, "caption": caption, "rows": rows}

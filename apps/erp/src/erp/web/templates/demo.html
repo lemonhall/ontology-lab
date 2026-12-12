@@ -138,7 +138,10 @@ function renderFigure(fig) {
     '<div class="chain-title">' + n.label + '</div>' +
     '<div class="chain-value">' + n.value + '</div></div>'
   ).join('<div class="chain-arrow"><i></i></div>') + '</div>' +
-  '<div class="chain-caption">' + fig.caption + '</div>';
+  '<div class="chain-caption">' + fig.caption + '</div>' +
+  (fig.rows && fig.rows.length ? '<table class="grid compact demo-rows"><tbody>' +
+    fig.rows.map(r => '<tr>' + r.map(c => '<td class="small">' + c + '</td>').join('') + '</tr>').join('') +
+    '</tbody></table>' : '');
 }
 
 function stopAuto() {
