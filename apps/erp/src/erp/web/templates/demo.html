@@ -21,6 +21,8 @@
   </div>
 </div>
 
+<section class="iso-scene" id="iso-scene" aria-hidden="true"></section>
+
 <div class="demo-layout">
   <aside class="demo-steps" id="step-list"></aside>
   <section class="demo-stage card" id="stage">
@@ -83,7 +85,51 @@ async function go(step) {
   const data = await response.json();
   current = data.step;
   stage.innerHTML = data.html;
+  renderScene(data.scene);
+  stage.classList.remove('demo-enter');
+  void stage.offsetWidth;
+  stage.classList.add('demo-enter');
   paint();
+}
+
+function project(point) {
+  return {
+    left: 500 + (point.x - point.y) * 0.62,
+    top: 70 + (point.x + point.y) * 0.17,
+  };
+}
+
+function renderScene(scene) {
+  const host = document.getElementById('iso-scene');
+  if (!scene) { host.innerHTML = ''; host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  const points = scene.nodes.map(n => ({...n, ...project(n)}));
+  const byId = Object.fromEntries(points.map(p => [p.id, p]));
+  const links = points.slice(1).map((n, i) => {
+    const prev = points[i];
+    return '<line x1="' + prev.left + '" y1="' + prev.top + '" x2="' + n.left + '" y2="' + n.top + '"/>';
+  }).join('');
+  host.innerHTML = '<div class="iso-stage"><div class="iso-board">' +
+    '<svg class="iso-links" viewBox="0 0 1000 420">' + links + '</svg>' +
+    points.map(n =>
+      '<div class="iso-node' + (n.id === scene.active ? ' active' : '') + '" style="left:' + n.left + 'px;top:' + n.top + 'px">' +
+      '<span>' + n.label + '</span></div>'
+    ).join('') +
+    '<div class="iso-paper" id="iso-paper">' + scene.paper + '</div></div></div>';
+
+  const from = byId[scene.from];
+  const to = byId[scene.to];
+  const paper = document.getElementById('iso-paper');
+  if (!paper || !from || !to) return;
+  paper.style.left = from.left + 'px';
+  paper.style.top = from.top + 'px';
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduced || scene.from === scene.to) return;
+  paper.animate([
+    {left: from.left + 'px', top: from.top + 'px', offset: 0},
+    {left: (from.left + to.left) / 2 + 'px', top: Math.min(from.top, to.top) - 34 + 'px', offset: 0.5},
+    {left: to.left + 'px', top: to.top + 'px', offset: 1},
+  ], {duration: 2200, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards'});
 }
 
 function stopAuto() {
