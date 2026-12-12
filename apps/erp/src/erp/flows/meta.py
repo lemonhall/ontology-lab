@@ -181,3 +181,12 @@ def quality_run(ctx) -> dict:
         sample=sample,
     )
     return {"rule": rule.name, "total": len(values), "failed": len(failed)}
+
+
+@handler("meta.quality_close")
+def quality_close(ctx) -> dict:
+    result = ctx.row
+    if result.status == "closed":
+        raise OperationError("问题已经关闭")
+    result.status = "closed"
+    return {"result": result.id, "status": "closed"}

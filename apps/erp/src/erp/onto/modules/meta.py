@@ -245,6 +245,13 @@ def register(reg) -> None:
             I("total", "总行数", default=0),
             I("failed", "失败行数", default=0),
             T("sample", "样例"),
+            E("status", "状态", "quality_status", default="open"),
+            S("assignee", "处理人", max_len=40),
+            T("note", "处理说明"),
+        ),
+        actions=(
+            Action("close", "关闭问题", handler="meta.quality_close",
+                   description="把质量问题标记为已关闭。"),
         ),
     ))
 

@@ -18,7 +18,7 @@
 <section class="card">
   <div class="card-head"><h2>规则（{{ rules|length }}）</h2></div>
   <table class="grid compact">
-    <thead><tr><th>规则</th><th>对象</th><th>类型</th><th>参数</th><th>最近结果</th><th>操作</th></tr></thead>
+    <thead><tr><th>规则</th><th>对象</th><th>类型</th><th>参数</th><th>最近结果</th><th>处理</th><th>操作</th></tr></thead>
     <tbody>
       {% for rule in rules %}
       {% set result = latest.get(rule.id) %}
@@ -32,14 +32,32 @@
             {% if result.failed %}<span class="badge badge-bad">{{ result.failed }} / {{ result.total }}</span>{% else %}<span class="badge badge-ok">通过</span>{% endif %}
           {% else %}—{% endif %}
         </td>
+        <td class="small">
+          {% if result and result.failed %}
+            {{ result.assignee or '未指派' }} ·
+            {% if result.status == 'closed' %}<span class="badge badge-ok">已关闭</span>{% else %}<span class="badge badge-bad">待处理</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
         <td>
+          {% if result and result.failed %}
+            {% if not result.assignee %}
+            <form method="post" action="/quality/assign/{{ result.id }}" style="display:inline">
+              <button class="btn btn-sm" type="submit">指派给我</button>
+            </form>
+            {% endif %}
+            {% if result.status != 'closed' %}
+            <form method="post" action="/quality/close/{{ result.id }}" style="display:inline">
+              <button class="btn btn-sm" type="submit">关闭</button>
+            </form>
+            {% endif %}
+          {% endif %}
           <form method="post" action="/quality/run/{{ rule.id }}">
             <button class="btn btn-sm" type="submit">运行</button>
           </form>
         </td>
       </tr>
       {% else %}
-      <tr><td colspan="6" class="empty">还没有质量规则</td></tr>
+      <tr><td colspan="7" class="empty">还没有质量规则</td></tr>
       {% endfor %}
     </tbody>
   </table>

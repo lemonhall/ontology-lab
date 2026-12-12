@@ -250,3 +250,22 @@ def quality_scan(session=Depends(db_session), user=Depends(current_user)):
         service.apply_action(session, "meta.quality_rule", rule.id, "run", {}, user.username)
     session.commit()
     return RedirectResponse("/quality", status_code=303)
+
+
+@router.post("/quality/assign/{result_id}")
+def quality_assign(result_id: str, session=Depends(db_session),
+                   user=Depends(current_user)):
+    service.update_object(session, "meta.quality_result", result_id,
+                          {"assignee": user.display_name, "status": "open"},
+                          user.username)
+    session.commit()
+    return RedirectResponse("/quality", status_code=303)
+
+
+@router.post("/quality/close/{result_id}")
+def quality_close(result_id: str, session=Depends(db_session),
+                  user=Depends(current_user)):
+    service.apply_action(session, "meta.quality_result", result_id, "close", {},
+                         user.username)
+    session.commit()
+    return RedirectResponse("/quality", status_code=303)

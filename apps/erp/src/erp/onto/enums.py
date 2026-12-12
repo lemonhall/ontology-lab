@@ -254,6 +254,9 @@ ENUMS: tuple[EnumDef, ...] = (
         ("not_null", "非空"), ("unique", "唯一"), ("range", "范围"),
         ("regex", "正则"), ("enum", "枚举"),
     )),
+    EnumDef("quality_status", "质量问题状态", (
+        ("open", "待处理"), ("closed", "已关闭"),
+    )),
     EnumDef("cq_status", "问题覆盖", (
         ("answered", "能答"), ("partial", "部分"), ("missing", "不能"),
     )),
