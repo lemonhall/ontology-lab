@@ -43,13 +43,13 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 - `GET /ontology.ttl` — OWL/Turtle
 - `GET /api/*` — 同源数据接口
 
-详见 [docs/ontology.md](docs/ontology.md)；模块与深度边界见 [docs/erp-scope.md](docs/erp-scope.md)。
+详见 [docs/ontology.md](docs/ontology.md)；模块与深度边界见 [docs/erp-scope.md](docs/erp-scope.md)；文章见 [docs/articles](docs/articles/README.md)。
 
 ## 目录约定
 
 ```
 ontology-lab/
-  docs/            设计与研究文档（含界面截图）
+  docs/            设计与研究文档（含界面截图、文章目录）
   apps/erp/        实验性 ERP（自包含 uv 项目）
 ```
 
