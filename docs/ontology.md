@@ -218,6 +218,7 @@ agent 侧只需要三个工具：`inventory_position`（供需平衡与候选供
 | 质量客诉 | `/demo/quality` | 5 | 批次追溯 → 同批影响 → 冻结库存 |
 | CRM 转化 | `/demo/crm` | 5 | 线索 → 查重 → 客户 + 商机 → 阶段推进 |
 | 知识治理 | `/demo/governance` | 5 | 证据 → as-of → Owner → 候选区 → 发布 |
+| 数据建模 | `/demo/model` | 5 | 模型 → 标注/落标 → 血缘 → 版本 → 质量 |
 
 共同点：
 
@@ -432,4 +433,4 @@ P2：
 - `/lineage`：`meta.lineage` 字段级上下游（复制/计算/汇总/引用）；
 - `/quality`：`meta.quality_rule` 非空/唯一/范围/正则/枚举，运行写 `meta.quality_result`；按实体剖析空值/去重/范围。
 
-截图：[模型工作台](img/model.png) · [血缘](img/lineage.png) · [质量](img/quality.png)。
+截图：[模型工作台](img/model.png) · [血缘](img/lineage.png) · [质量](img/quality.png) · [演示](img/demo-model.png)。

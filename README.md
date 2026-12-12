@@ -40,6 +40,8 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 
 ![知识治理演示](docs/img/demo-governance.png)
 
+![数据建模演示](docs/img/demo-model.png)
+
 ---
 
 ## 当前规模
@@ -53,7 +55,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 | 状态机 | 26 |
 | Action | 25 |
 | 测试 | 109 |
-| 引导演示 | 8 |
+| 引导演示 | 9 |
 
 ---
 
@@ -131,6 +133,7 @@ Agent 没有 SQL 通道，只能通过 Action 写入。
 | MES 停机 | `/demo/mes` | 停机 → 顺延工单 |
 | 合同体检 | `/demo/contract` | 条款冲突、时间线、转让权 |
 | 知识治理 | `/demo/governance` | 证据、as-of、Owner、候选区 |
+| 数据建模 | `/demo/model` | 模型、标注/落标、血缘、版本、质量 |
 
 ---
 

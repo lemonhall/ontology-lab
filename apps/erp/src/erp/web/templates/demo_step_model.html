@@ -1,0 +1,98 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>模型</strong><span>实体、字段、引用，从声明生成。</span></div>
+  <div class="demo-intro-item"><strong>标注</strong><span>业务别名、标签、落标。</span></div>
+  <div class="demo-intro-item"><strong>血缘</strong><span>字段从哪来、到哪去。</span></div>
+  <div class="demo-intro-item"><strong>版本</strong><span>改了什么，影响谁。</span></div>
+  <div class="demo-intro-item"><strong>质量</strong><span>空值、重复、范围、格式。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>实体</span><strong>{{ counts.entities }}</strong></div>
+  <div class="demo-kpi"><span>字段</span><strong>{{ counts.fields }}</strong></div>
+  <div class="demo-kpi"><span>引用</span><strong>{{ counts.relations }}</strong></div>
+</div>
+<p class="small subtle">客户实体的字段：</p>
+<table class="grid compact">
+  <thead><tr><th>字段</th><th>类型</th><th>必填</th></tr></thead>
+  <tbody>
+    {% for field in entity.fields[:8] %}
+    <tr><td><code>{{ field.name }}</code></td><td class="small">{{ field.type }}</td><td class="small">{{ '是' if field.required else '—' }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+{% elif step == 2 %}
+<table class="grid compact">
+  <thead><tr><th>字段</th><th>业务别名</th><th>标签</th><th>落标</th></tr></thead>
+  <tbody>
+    {% for name, note in notes.items() %}
+    <tr><td><code>{{ name }}</code></td><td>{{ note.alias or '—' }}</td><td class="small">{{ note.tags or '—' }}</td><td class="small">{{ note.standard_code or '—' }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% if issues %}
+<p class="small" style="margin-top:8px"><span class="badge badge-bad">落标问题</span></p>
+<ul class="tight small">{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+{% endif %}
+
+{% elif step == 3 %}
+<div class="split three">
+  <div>
+    <h3>上游（{{ upstream|length }}）</h3>
+    <ul class="tight small">
+      {% for row in upstream %}
+      <li><code>{{ row.source_entity }}.{{ row.source_field }}</code><br><span class="subtle">{{ row.expression }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+  <div class="lineage-center"><span class="badge badge-info">当前字段</span><br><code>sales.order.total_amount</code></div>
+  <div>
+    <h3>下游（{{ downstream|length }}）</h3>
+    <ul class="tight small">
+      {% for row in downstream %}
+      <li><code>{{ row.target_entity }}.{{ row.target_field }}</code><br><span class="subtle">{{ row.kind }}</span></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% elif step == 4 %}
+<table class="grid compact">
+  <thead><tr><th>版本</th><th>指纹</th><th>说明</th><th>发布人</th></tr></thead>
+  <tbody>
+    {% for release in releases[:3] %}
+    <tr><td><strong>v{{ release.version }}</strong></td><td class="small"><code>{{ release.fingerprint }}</code></td><td class="small">{{ release.note }}</td><td class="small">{{ release.released_by }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle" style="margin-top:8px">按字段查影响：引用它的规则、标注、血缘。演示只展示快照，不发布新版本。</p>
+
+{% elif step == 5 %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>总行数</span><strong>{{ quality_result.total if quality_result else '—' }}</strong></div>
+  <div class="demo-kpi"><span>失败</span><strong>{{ quality_result.failed if quality_result else '—' }}</strong></div>
+  <div class="demo-kpi"><span>规则</span><strong>{{ email_rule.name if email_rule else '—' }}</strong></div>
+</div>
+<table class="grid compact" style="margin-top:10px">
+  <thead><tr><th>字段</th><th>空值</th><th>去重</th></tr></thead>
+  <tbody>
+    {% for row in profile[:8] %}
+    <tr><td><code>{{ row.name }}</code></td><td class="small">{{ row.nulls }}</td><td class="small">{{ row.distinct }}</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>
