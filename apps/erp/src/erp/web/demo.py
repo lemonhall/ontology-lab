@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse
 
 from ..db import Database
 from ..demo import catalog, demo_path, goto, scenario
+from ..demo_figures import figure_for
 from .deps import current_user, db_session
 from .templating import render, templates
 
@@ -51,11 +52,17 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
     except KeyError:
         return JSONResponse({"error": "unknown scenario"}, status_code=404)
     step = int(payload.get("step") or 0)
-    data = goto(request.app.state.db, _demo_db(request), key, step)
+    demo_db = _demo_db(request)
+    data = goto(request.app.state.db, demo_db, key, step)
+    figures = None
+    if key != "supply":
+        with demo_db.session() as figure_session:
+            figures = figure_for(figure_session, key, data["step"])
     html = templates.env.get_template(f"demo_step_{key}.html").render(**data)
     return {
         "step": data["step"],
         "total": module.TOTAL,
         "title": data["title"],
+        "figure": figures,
         "html": html,
     }

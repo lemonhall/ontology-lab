@@ -21,6 +21,8 @@
   </div>
 </div>
 
+<section id="demo-figure" class="demo-figure"></section>
+
 <div class="demo-layout">
   <aside class="demo-steps" id="step-list"></aside>
   <section class="demo-stage card" id="stage">
@@ -82,6 +84,7 @@ async function go(step) {
   });
   const data = await response.json();
   current = data.step;
+  renderFigure(data.figure);
   stage.innerHTML = data.html;
   stage.classList.remove('demo-enter');
   void stage.offsetWidth;
@@ -123,6 +126,19 @@ function glyph(kind) {
     '<circle cx="0" cy="-4" r="3"/><path d="M-7,8 C-7,2 7,2 7,8"/>',
   ];
   return paths[kind % paths.length];
+}
+
+function renderFigure(fig) {
+  const host = document.getElementById('demo-figure');
+  if (!fig) { host.innerHTML = ''; host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  host.innerHTML = '<div class="demo-chain">' + fig.nodes.map(n =>
+    '<div class="chain-node' + (n.hot ? ' hot' : '') + '">' +
+    '<div class="chain-icon">' + n.icon + '</div>' +
+    '<div class="chain-title">' + n.label + '</div>' +
+    '<div class="chain-value">' + n.value + '</div></div>'
+  ).join('<div class="chain-arrow"><i></i></div>') + '</div>' +
+  '<div class="chain-caption">' + fig.caption + '</div>';
 }
 
 function stopAuto() {
