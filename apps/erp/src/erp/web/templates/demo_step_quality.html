@@ -1,3 +1,47 @@
+
+{% set t = trace %}
+<div class="quality-trace">
+  <div class="trace-card{% if step == 1 %} hot{% endif %}">
+    <div class="chain-icon">📣</div>
+    <div class="chain-title">客诉</div>
+    <div class="chain-value">{{ ncr.raw.number }}</div>
+    <div class="chain-sub">{{ ncr.raw.qty }} 台 · {{ customer.name if customer else '—' }}</div>
+  </div>
+  <div class="trace-arrow">→</div>
+  <div class="trace-card{% if step == 2 %} hot{% endif %}">
+    <div class="chain-icon">🏷</div>
+    <div class="chain-title">成品批次</div>
+    <div class="chain-value">{{ t.lot.number if t else '待追溯' }}</div>
+    <div class="chain-sub">在库 {{ t.remaining if t else '—' }} 台</div>
+  </div>
+  <div class="trace-arrow">→</div>
+  <div class="trace-card{% if step == 3 %} hot{% endif %}">
+    <div class="chain-icon">⚙️</div>
+    <div class="chain-title">生产订单</div>
+    <div class="chain-value">{{ t.production.order if t and t.production else '—' }}</div>
+    <div class="chain-sub">完工 {{ t.production.qty if t and t.production else '—' }}</div>
+  </div>
+  <div class="trace-arrow">→</div>
+  <div class="trace-card wide">
+    <div class="chain-icon">📦</div>
+    <div class="chain-title">组件批次</div>
+    {% if t %}
+      {% for c in t.components[:2] %}
+      <div class="trace-line"><code>{{ c.lot }}</code> {{ c.item }} · {{ c.qty }}</div>
+      {% endfor %}
+      {% if t.components|length > 2 %}<div class="chain-sub">+{{ t.components|length - 2 }} 个</div>{% endif %}
+    {% else %}<div class="chain-sub">待追溯</div>{% endif %}
+  </div>
+  <div class="trace-arrow">→</div>
+  <div class="trace-card">
+    <div class="chain-icon">🏭</div>
+    <div class="chain-title">供应商</div>
+    <div class="chain-value">
+      {% if t %}{{ (t.components|map(attribute='supplier')|select|unique|list|first) or '—' }}{% else %}待追溯{% endif %}
+    </div>
+    <div class="chain-sub">{{ t.deliveries|length if t else 0 }} 个客户已收货</div>
+  </div>
+</div>
 <div class="demo-head">
   <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
   <h2>{{ title }}</h2>

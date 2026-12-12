@@ -465,3 +465,11 @@ a:hover { text-decoration: underline; }
   border-radius: 8px; padding: 10px; }
 .verdict-title { font-size: 13px; font-weight: 600; }
 .verdict-evidence { margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+
+.quality-trace { display: flex; align-items: stretch; gap: 6px; margin-bottom: 14px; padding: 14px;
+  background: linear-gradient(180deg,#fffaf5,#fdf2e9); border-radius: 12px; }
+.trace-card { flex: 1; background: #fff; border: 1px solid #f3e0cd; border-radius: 10px; padding: 10px; text-align: center; }
+.trace-card.wide { flex: 1.4; }
+.trace-card.hot { border-color: #ea580c; box-shadow: 0 0 0 3px rgba(234,88,12,.15); }
+.trace-arrow { flex: 0 0 24px; display: flex; align-items: center; justify-content: center; color: #ea580c; font-weight: 700; }
+.trace-line { font-size: 12px; color: #334155; margin-top: 4px; }
