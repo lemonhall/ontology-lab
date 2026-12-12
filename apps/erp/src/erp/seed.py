@@ -788,6 +788,30 @@ class Seeder:
             self.create("meta.annotation", entity_key=entity_key, field_name=field_name,
                         alias=alias, description=desc, tags=tags, standard_code=standard)
 
+        existing = {(a.entity_key, a.field_name) for a in self.s.query(MODELS["meta.annotation"]).all()}
+        for entity in REGISTRY.entities.values():
+            if entity.abstract:
+                continue
+            for field in entity.fields:
+                if (entity.key, field.name) in existing:
+                    continue
+                tags = []
+                standard = ""
+                if field.type == "money":
+                    tags.append("金额"); standard = "MONEY"
+                elif field.type == "qty":
+                    tags.append("数量")
+                elif field.type in ("date", "datetime"):
+                    tags.append("日期")
+                if field.name in ("name", "phone", "email"):
+                    tags.append("PII")
+                if field.required and not standard:
+                    standard = "REQUIRED"
+                self.create("meta.annotation", entity_key=entity.key,
+                            field_name=field.name, alias=field.label,
+                            description=field.help or "",
+                            tags=",".join(tags), standard_code=standard)
+
         lineage = [
             ("sales.order_line", "qty", "sales.order", "total_amount", "derived", "qty * price", "订单行数量参与总额计算"),
             ("sales.order_line", "price", "sales.order", "total_amount", "derived", "qty * price", "订单行单价参与总额计算"),
