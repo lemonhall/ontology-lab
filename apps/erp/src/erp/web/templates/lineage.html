@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}数据血缘{% endblock %}
+{% block crumbs %}<span>数据血缘</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Lineage</div>
+    <h1>数据血缘</h1>
+    <p class="subtle">一个字段从哪来、到哪去。上游是来源，下游是消费方。</p>
+  </div>
+  <div class="page-actions"><a class="btn" href="/model">模型工作台</a></div>
+</div>
+
+<section class="card">
+  <form method="get" action="/lineage" class="filters">
+    <input name="q" value="{{ q }}" placeholder="搜实体或字段">
+    <select name="entity">
+      <option value="">选择实体</option>
+      {% for item in entities %}
+      <option value="{{ item.key }}" {% if entity == item.key %}selected{% endif %}>{{ item.key }}</option>
+      {% endfor %}
+    </select>
+    <input name="field" value="{{ field }}" placeholder="字段名">
+    <button class="btn" type="submit">查血缘</button>
+  </form>
+</section>
+
+{% if entity and field %}
+<section class="card" style="margin-top:16px">
+  <h2><code>{{ entity }}.{{ field }}</code></h2>
+  <div class="split three">
+    <div>
+      <h3>上游（{{ upstream|length }}）</h3>
+      <ul class="tight small">
+        {% for row in upstream %}
+        <li><code>{{ row.source_entity }}.{{ row.source_field }}</code><br><span class="subtle">{{ row.kind }} · {{ row.expression }}</span></li>
+        {% else %}<li class="subtle">没有登记上游</li>{% endfor %}
+      </ul>
+    </div>
+    <div class="lineage-center"><span class="badge badge-info">当前字段</span><br><code>{{ field }}</code></div>
+    <div>
+      <h3>下游（{{ downstream|length }}）</h3>
+      <ul class="tight small">
+        {% for row in downstream %}
+        <li><code>{{ row.target_entity }}.{{ row.target_field }}</code><br><span class="subtle">{{ row.kind }} · {{ row.expression }}</span></li>
+        {% else %}<li class="subtle">没有登记下游</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="card" style="margin-top:16px">
+  <h2>全部血缘（{{ rows|length }}）</h2>
+  <table class="grid compact">
+    <thead><tr><th>上游</th><th>下游</th><th>类型</th><th>口径</th><th>说明</th></tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td class="small"><code>{{ row.source_entity }}.{{ row.source_field }}</code></td>
+        <td class="small"><code>{{ row.target_entity }}.{{ row.target_field }}</code></td>
+        <td><span class="badge">{{ row.kind }}</span></td>
+        <td class="small">{{ row.expression or '—' }}</td>
+        <td class="small">{{ row.description or '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="empty">没有匹配的血缘</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

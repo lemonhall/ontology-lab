@@ -58,7 +58,7 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 
 ## 5. 已经形式化了什么
 
-- **类与属性**：81 个类、720 个属性、133 条对象属性。
+- **类与属性**：87 个类、759 个属性、134 条对象属性。
 - **受控词表**：66 个枚举，跨模块共用（`doc_status`、`item_type`…）。
 - **状态机**：26 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
@@ -424,3 +424,12 @@ P2：
 - 前端为 canvas 力导向布局，无第三方依赖；支持缩放、平移、点选跳转。
 
 截图：[本体图](img/graph.png) · [实例图](img/graph-instance.png)。
+
+## 20. 数据建模与治理（2026-12-12 加入）
+
+- `/model`：按实体浏览字段，维护业务别名、说明、标签、落标（`meta.annotation`）；
+- `/model/versions`：发布 `meta.model_release` 快照，对比两版新增/删除，按字段查规则/标注/血缘；
+- `/lineage`：`meta.lineage` 字段级上下游（复制/计算/汇总/引用）；
+- `/quality`：`meta.quality_rule` 非空/唯一/范围/正则/枚举，运行写 `meta.quality_result`；按实体剖析空值/去重/范围。
+
+截图：[模型工作台](img/model.png) · [血缘](img/lineage.png) · [质量](img/quality.png)。

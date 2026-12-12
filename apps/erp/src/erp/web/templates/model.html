@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}模型工作台{% endblock %}
+{% block crumbs %}<span>模型工作台</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Model</div>
+    <h1>模型工作台</h1>
+    <p class="subtle">实体、字段、关系来自声明；这里给字段补业务别名、说明、标签和落标。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/model/versions">版本与影响</a>
+    <a class="btn" href="/lineage">血缘</a>
+    <a class="btn" href="/quality">数据质量</a>
+  </div>
+</div>
+
+<div class="split">
+  <aside class="card side-list">
+    <h2>实体（{{ entities|length }}）</h2>
+    <div class="side-scroll">
+      {% for item in entities %}
+      <a class="side-item{% if item.key == current.key %} active{% endif %}"
+         href="/model?entity={{ item.key }}">
+        <span>{{ item.name }}</span>
+        <code class="small">{{ item.key }}</code>
+      </a>
+      {% endfor %}
+    </div>
+  </aside>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>{{ current.name }}</h2>
+        <p class="small subtle"><code>{{ current.key }}</code> · 表 <code>{{ current.table }}</code> ·
+          {{ current.fields|length }} 字段 · {{ current.fields|selectattr('ref')|list|length }} 引用</p>
+      </div>
+    </div>
+
+    <div class="compliance">
+      <span class="badge {% if issues %}badge-bad{% else %}badge-ok{% endif %}">落标问题 {{ issues|length }}</span>
+      {% if issues %}
+      <ul class="tight small">
+        {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+      </ul>
+      {% else %}
+      <span class="small subtle">当前实体没有发现落标问题。</span>
+      {% endif %}
+    </div>
+
+    <form method="post" action="/model/annotate">
+      <input type="hidden" name="entity_key" value="{{ current.key }}">
+      <table class="grid compact model-fields">
+        <thead>
+          <tr><th>字段</th><th>类型</th><th>业务别名</th><th>说明</th><th>标签</th><th>落标</th></tr>
+        </thead>
+        <tbody>
+          {% for field in current.fields %}
+          {% set note = annotations.get(field.name) %}
+          <tr>
+            <td><code>{{ field.name }}</code>{% if field.required %} <span class="badge badge-bad">必填</span>{% endif %}</td>
+            <td class="small">{{ field.type }}{% if field.ref %} → {{ field.ref }}{% endif %}</td>
+            <td><input name="alias_{{ field.name }}" value="{{ note.alias if note else '' }}" placeholder="{{ field.label }}"></td>
+            <td><input name="desc_{{ field.name }}" value="{{ note.description if note else '' }}" placeholder="业务说明"></td>
+            <td><input name="tags_{{ field.name }}" value="{{ note.tags if note else '' }}" placeholder="标签，如 PII"></td>
+            <td>
+              <select name="std_{{ field.name }}">
+                <option value="">—</option>
+                {% for std in standards %}
+                <option value="{{ std.code }}" {% if note and note.standard_code == std.code %}selected{% endif %}>{{ std.code }}</option>
+                {% endfor %}
+              </select>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">保存标注</button>
+        <span class="small subtle">只改标注，不改代码声明；重置库不会丢。</span>
+      </div>
+    </form>
+  </section>
+</div>
+{% endblock %}

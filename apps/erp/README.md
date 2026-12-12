@@ -17,7 +17,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 ## 它有什么
 
 - 16 个模块：组织权限、主数据、销售、采购、库存、生产、质量、设备维护、财务、人力、审批流、供应链事件、CRM、MES、语义推理、合同
-- 81 个实体、720 个字段、133 条引用关系、26 个状态机、24 个 Action
+- 87 个实体、759 个字段、134 条引用关系、26 个状态机、25 个 Action
 - 完整单据链：报价→订单→发货→开票→收款；请购→采购→收货→三单匹配→付款；生产下达→领料→完工
 - 断供级联：供应商上报短缺 → 评估库存/在途/生产/销售影响 → 向替代供应商补单（生成草稿采购订单）
 - 教学演示 `/demo`：八个场景（断供、急单承诺、供应商风险、质量客诉、CRM 转化、MES 停机、合同体检、知识治理），自动播放，跑在临时库副本上，不写真实数据
@@ -36,6 +36,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 - 运行时：preflight 试跑返回 diff、`meta.execution` 执行事件、request_id 幂等、不可逆动作待确认
 - 知识治理：证据链、规则生效区间与 as-of、Owner 发布校验、draft/published 候选区
 - 知识图谱：`/graph` 本体图 + 实例图，点节点跳单据
+- 数据建模：`/model` 字段标注/落标、`/model/versions` 版本与影响、`/lineage` 血缘、`/quality` 质量规则与剖析
 - 权限：`auth.policy` 行级范围（all/own）与字段隐藏，API 生效
 - schema 迁移：加载时自动补列，指纹写 `sys_setting`
 - MCP server：`python -m erp.mcp_server`，七个工具，与页面/API 共用同一套校验与审计

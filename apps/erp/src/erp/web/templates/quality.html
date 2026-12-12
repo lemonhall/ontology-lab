@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block title %}数据质量{% endblock %}
+{% block crumbs %}<span>数据质量</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Quality</div>
+    <h1>数据质量</h1>
+    <p class="subtle">规则跑在真实行上；结果留最近一次。剖析看空值、去重和数值范围。</p>
+  </div>
+  <div class="page-actions">
+    <form method="post" action="/quality/scan">
+      <button class="btn btn-primary" type="submit">全部重跑</button>
+    </form>
+  </div>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>规则（{{ rules|length }}）</h2></div>
+  <table class="grid compact">
+    <thead><tr><th>规则</th><th>对象</th><th>类型</th><th>参数</th><th>最近结果</th><th>操作</th></tr></thead>
+    <tbody>
+      {% for rule in rules %}
+      {% set result = latest.get(rule.id) %}
+      <tr>
+        <td>{{ rule.name }} {% if rule.severity == 'high' %}<span class="badge badge-bad">高</span>{% endif %}</td>
+        <td class="small"><code>{{ rule.entity_key }}.{{ rule.field_name }}</code></td>
+        <td class="small">{{ rule.kind }}</td>
+        <td class="small">{{ rule.params or '—' }}</td>
+        <td class="small">
+          {% if result %}
+            {% if result.failed %}<span class="badge badge-bad">{{ result.failed }} / {{ result.total }}</span>{% else %}<span class="badge badge-ok">通过</span>{% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          <form method="post" action="/quality/run/{{ rule.id }}">
+            <button class="btn btn-sm" type="submit">运行</button>
+          </form>
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">还没有质量规则</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="split two" style="margin-top:16px">
+  <section class="card">
+    <h2>新建规则</h2>
+    <form method="post" action="/quality/new" class="stack">
+      <label>规则名 <input name="name" required></label>
+      <label>实体
+        <select name="entity_key">
+          {% for item in entities %}<option value="{{ item.key }}">{{ item.key }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>字段 <input name="field_name" required placeholder="name"></label>
+      <label>类型
+        <select name="kind">
+          <option value="not_null">非空</option><option value="unique">唯一</option>
+          <option value="range">范围</option><option value="regex">正则</option>
+          <option value="enum">枚举</option>
+        </select>
+      </label>
+      <label>参数 <input name="params" placeholder="range: 0,100；enum: a,b"></label>
+      <label>严重度
+        <select name="severity"><option value="normal">普通</option><option value="high">高</option></select>
+      </label>
+      <button class="btn btn-primary" type="submit">创建</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>字段剖析</h2>
+    <form method="get" action="/quality" class="filters">
+      <select name="profile">
+        <option value="">选择实体</option>
+        {% for item in entities %}
+        <option value="{{ item.key }}" {% if profile == item.key %}selected{% endif %}>{{ item.key }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn" type="submit">剖析</button>
+    </form>
+    {% if stats %}
+    <p class="small subtle">{{ stats.entity.name }} · {{ stats.total }} 行</p>
+    <table class="grid compact">
+      <thead><tr><th>字段</th><th>空值</th><th>去重</th><th>最小</th><th>最大</th></tr></thead>
+      <tbody>
+        {% for row in stats.fields %}
+        <tr>
+          <td class="small"><code>{{ row.field.name }}</code></td>
+          <td class="small">{% if row.nulls %}<span class="badge badge-bad">{{ row.nulls }}</span>{% else %}0{% endif %}</td>
+          <td class="small">{{ row.distinct }}</td>
+          <td class="small">{{ row.min if row.min is not none else '—' }}</td>
+          <td class="small">{{ row.max if row.max is not none else '—' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

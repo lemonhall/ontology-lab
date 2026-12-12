@@ -11,6 +11,7 @@ Run:
 
 from __future__ import annotations
 
+import json
 import sys
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
@@ -20,6 +21,7 @@ from sqlalchemy import func, select
 from . import config
 from .db import Database, from_env
 from .engine import repo, service
+from .engine.migrate import _fingerprint
 from .engine.models import AppSetting, MODELS
 from .engine.repo import OperationError
 from .onto import REGISTRY
@@ -763,6 +765,61 @@ class Seeder:
         except Exception:
             pass
 
+    def governance(self) -> None:
+        admin = self.one("auth.user", username="admin")
+        standards = [
+            ("PII-NAME", "个人信息-姓名", "custom", "", "str", "姓名、手机、邮箱等个人信息"),
+            ("MONEY", "金额字段", "type", "money", "money", "金额必须用 money 类型"),
+            ("CODE", "编码命名", "naming", "^[a-z][a-z0-9_]*$", "str", "编码使用小写下划线"),
+            ("REQUIRED", "必填字段", "required", "", "", "关键字段必须 required"),
+        ]
+        for code, name, kind, pattern, applies, desc in standards:
+            self.create("meta.standard", code=code, name=name, kind=kind,
+                        pattern=pattern, applies_type=applies, description=desc, enabled=True)
+
+        annotations = [
+            ("mdm.customer", "name", "客户名称", "客户主数据名称", "主数据,PII", "PII-NAME"),
+            ("mdm.customer", "credit_limit", "信用额度", "允许赊销上限", "金额,敏感", "MONEY"),
+            ("mdm.item", "code", "物料编码", "物料唯一编码", "主数据", "CODE"),
+            ("sales.order", "total_amount", "订单总额", "含税总额", "金额", "MONEY"),
+            ("sales.order_line", "qty", "数量", "订单行数量", "数量", ""),
+        ]
+        for entity_key, field_name, alias, desc, tags, standard in annotations:
+            self.create("meta.annotation", entity_key=entity_key, field_name=field_name,
+                        alias=alias, description=desc, tags=tags, standard_code=standard)
+
+        lineage = [
+            ("sales.order_line", "qty", "sales.order", "total_amount", "derived", "qty * price", "订单行数量参与总额计算"),
+            ("sales.order_line", "price", "sales.order", "total_amount", "derived", "qty * price", "订单行单价参与总额计算"),
+            ("sales.order", "total_amount", "sales.invoice", "total_amount", "copied", "total_amount", "开票金额来自订单"),
+            ("sales.order", "id", "sales.delivery", "order_id", "reference", "order_id", "发货单引用订单"),
+            ("purchase.order_line", "qty", "purchase.receipt_line", "qty", "copied", "qty", "收货数量来自采购行"),
+            ("production.order", "qty", "inv.move", "qty", "aggregated", "sum(qty)", "完工入库数量"),
+            ("crm.lead", "company", "crm.customer", "name", "copied", "company", "线索转化客户"),
+            ("sales.invoice", "total_amount", "finance.journal_line", "debit", "derived", "total_amount", "应收凭证金额"),
+        ]
+        for source_entity, source_field, target_entity, target_field, kind, expression, desc in lineage:
+            self.create("meta.lineage", source_entity=source_entity, source_field=source_field,
+                        target_entity=target_entity, target_field=target_field,
+                        kind=kind, expression=expression, description=desc)
+
+        quality_rules = [
+            ("客户名称非空", "mdm.customer", "name", "not_null", "", "high"),
+            ("物料编码唯一", "mdm.item", "code", "unique", "", "high"),
+            ("订单行数量范围", "sales.order_line", "qty", "range", "0,100000", "normal"),
+            ("客户邮箱格式", "mdm.customer", "email", "regex", "^[^@]+@[^@]+$", "normal"),
+        ]
+        for name, entity_key, field_name, kind, params, severity in quality_rules:
+            self.create("meta.quality_rule", name=name, entity_key=entity_key,
+                        field_name=field_name, kind=kind, params=params,
+                        severity=severity, enabled=True)
+
+        snapshot = {e.key: [f.name for f in e.fields] for e in REGISTRY.entities.values()}
+        self.create("meta.model_release", version=1, fingerprint=_fingerprint(),
+                    summary=json.dumps(REGISTRY.summary(), ensure_ascii=False),
+                    snapshot=json.dumps(snapshot, ensure_ascii=False),
+                    note="初始版本", released_by="seed", released_at=datetime.now())
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -884,6 +941,7 @@ def seed(session) -> None:
     seeder.mes()
     seeder.semantics()
     seeder.contracts()
+    seeder.governance()
 
     # An approval waiting for a human.
     seeder.create(

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import date
+import re
+from datetime import date, datetime
 
 from sqlalchemy import or_
 
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from ..engine.models import MODELS
 from ..engine.repo import OperationError
 from ..engine.service import handler
+from ..onto import REGISTRY
 from ..reason import evaluate
 
 
@@ -119,3 +121,55 @@ def term_retire(ctx) -> dict:
         raise OperationError("只有术语 Owner 或管理员可以停用")
     term.status = "retired"
     return {"term": term.name, "status": "retired"}
+
+
+@handler("meta.quality_run")
+def quality_run(ctx) -> dict:
+    rule = ctx.row
+    entity = REGISTRY.entities.get(rule.entity_key)
+    model = MODELS.get(rule.entity_key)
+    if entity is None or model is None:
+        raise OperationError(f"未知实体：{rule.entity_key}")
+    if rule.field_name not in entity.field_names():
+        raise OperationError(f"实体没有字段：{rule.field_name}")
+    rows = list(ctx.session.execute(select(model)).scalars())
+    values = [(getattr(row, rule.field_name), row) for row in rows]
+    params = (rule.params or "").strip()
+    failed = []
+
+    if rule.kind == "not_null":
+        failed = [(v, r) for v, r in values if v is None or v == ""]
+    elif rule.kind == "unique":
+        counts = {}
+        for value, row in values:
+            counts.setdefault(str(value), []).append(row)
+        failed = [(v, rows[0]) for v, rows in counts.items() if len(rows) > 1]
+    elif rule.kind == "range":
+        low, high = [part.strip() for part in params.split(",")]
+        for value, row in values:
+            if value is None:
+                continue
+            try:
+                number = float(value)
+            except (TypeError, ValueError):
+                failed.append((value, row))
+                continue
+            if (low and number < float(low)) or (high and number > float(high)):
+                failed.append((value, row))
+    elif rule.kind == "regex":
+        pattern = re.compile(params or ".*")
+        failed = [(v, r) for v, r in values if v is not None and not pattern.search(str(v))]
+    elif rule.kind == "enum":
+        allowed = {part.strip() for part in params.split(",") if part.strip()}
+        failed = [(v, r) for v, r in values if v is not None and str(v) not in allowed]
+
+    sample = "; ".join(str(v) for v, _ in failed[:5])
+    ctx.create(
+        "meta.quality_result",
+        rule_id=rule.id,
+        checked_at=datetime.now(),
+        total=len(values),
+        failed=len(failed),
+        sample=sample,
+    )
+    return {"rule": rule.name, "total": len(values), "failed": len(failed)}

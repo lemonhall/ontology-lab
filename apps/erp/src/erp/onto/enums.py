@@ -247,6 +247,17 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("policy_scope", "数据范围", (
         ("all", "全部"), ("own", "本人"),
     )),
+    EnumDef("standard_kind", "标准类型", (
+        ("naming", "命名"), ("type", "类型"), ("required", "必填"), ("custom", "自定义"),
+    )),
+    EnumDef("quality_kind", "质量规则类型", (
+        ("not_null", "非空"), ("unique", "唯一"), ("range", "范围"),
+        ("regex", "正则"), ("enum", "枚举"),
+    )),
+    EnumDef("lineage_kind", "血缘类型", (
+        ("copied", "复制"), ("derived", "计算"), ("aggregated", "汇总"),
+        ("reference", "引用"),
+    )),
 
     # ---- contract --------------------------------------------------------
     EnumDef("contract_direction", "合同方向", (

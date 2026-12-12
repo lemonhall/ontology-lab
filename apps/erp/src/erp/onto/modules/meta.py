@@ -173,3 +173,90 @@ def register(reg) -> None:
             T("result", "结果"),
         ),
     ))
+
+
+    reg.add(Entity(
+        key="meta.standard", name="数据标准", module=MODULE_KEY, table="meta_standard",
+        icon="📏", display="name",
+        fields=(
+            S("code", "标准编码", required=True, unique=True, max_len=40),
+            S("name", "标准名称", required=True, max_len=80),
+            T("description", "说明"),
+            E("kind", "类型", "standard_kind", default="naming"),
+            S("pattern", "规则", max_len=200, help="命名正则或类型名"),
+            S("applies_type", "适用字段类型", max_len=30),
+            B("enabled", "启用", default=True),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.annotation", name="字段标注", module=MODULE_KEY, table="meta_annotation",
+        icon="🏷", display="alias",
+        fields=(
+            S("entity_key", "实体", required=True, max_len=60),
+            S("field_name", "字段", max_len=60, help="留空表示实体级"),
+            S("alias", "业务别名", max_len=60),
+            T("description", "业务说明"),
+            S("tags", "标签", max_len=200, help="逗号分隔，如 主数据,金额,PII"),
+            S("standard_code", "落标", max_len=40),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.model_release", name="模型版本", module=MODULE_KEY, table="meta_model_release",
+        icon="🧱", display="version",
+        fields=(
+            I("version", "版本号", default=1),
+            S("fingerprint", "指纹", max_len=20),
+            T("summary", "摘要"),
+            T("snapshot", "快照"),
+            T("note", "说明"),
+            S("released_by", "发布人", max_len=40),
+            DT("released_at", "发布时间"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.quality_rule", name="质量规则", module=MODULE_KEY, table="meta_quality_rule",
+        icon="✅", display="name",
+        fields=(
+            S("name", "规则名", required=True, max_len=80),
+            S("entity_key", "实体", required=True, max_len=60),
+            S("field_name", "字段", required=True, max_len=60),
+            E("kind", "类型", "quality_kind", default="not_null"),
+            T("params", "参数", help="range: min,max；enum: a,b；regex: 表达式"),
+            E("severity", "严重度", "ticket_severity", default="normal"),
+            B("enabled", "启用", default=True),
+        ),
+        actions=(
+            Action("run", "运行检查", handler="meta.quality_run",
+                   description="对目标实体的目标字段跑一次质量检查，写结果。"),
+        ),
+    ))
+
+    reg.add(Entity(
+        key="meta.quality_result", name="质量结果", module=MODULE_KEY, table="meta_quality_result",
+        icon="📊", display="checked_at",
+        fields=(
+            R("rule_id", "规则", "meta.quality_rule", required=True),
+            DT("checked_at", "检查时间"),
+            I("total", "总行数", default=0),
+            I("failed", "失败行数", default=0),
+            T("sample", "样例"),
+        ),
+    ))
+
+
+    reg.add(Entity(
+        key="meta.lineage", name="数据血缘", module=MODULE_KEY, table="meta_lineage",
+        icon="🩸", display="target_field",
+        fields=(
+            S("source_entity", "上游实体", required=True, max_len=60),
+            S("source_field", "上游字段", max_len=60),
+            S("target_entity", "下游实体", required=True, max_len=60),
+            S("target_field", "下游字段", max_len=60),
+            E("kind", "类型", "lineage_kind", default="derived"),
+            S("expression", "计算口径", max_len=200),
+            T("description", "说明"),
+        ),
+    ))

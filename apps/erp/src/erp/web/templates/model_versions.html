@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}版本与影响{% endblock %}
+{% block crumbs %}<span>模型工作台</span><span>版本与影响</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Model / Versions</div>
+    <h1>版本与变更影响</h1>
+    <p class="subtle">发布时给模型拍快照；两个版本对比出新增/删除的实体和字段；按字段查规则、标注、血缘。</p>
+  </div>
+  <div class="page-actions"><a class="btn" href="/model">回模型工作台</a></div>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>发布新版本</h2>
+    <form method="post" action="/model/release" class="inline-form">
+      <input name="note" placeholder="版本说明，如：补客户标签">
+      <button class="btn btn-primary" type="submit">发布快照</button>
+    </form>
+  </div>
+  <table class="grid compact">
+    <thead><tr><th>版本</th><th>指纹</th><th>说明</th><th>发布人</th><th>时间</th><th>摘要</th></tr></thead>
+    <tbody>
+      {% for release in releases %}
+      <tr>
+        <td><strong>v{{ release.version }}</strong></td>
+        <td class="small"><code>{{ release.fingerprint }}</code></td>
+        <td class="small">{{ release.note or '—' }}</td>
+        <td class="small">{{ release.released_by or '—' }}</td>
+        <td class="small">{{ release.released_at.strftime('%Y-%m-%d %H:%M') if release.released_at else '—' }}</td>
+        <td class="small">{{ release.summary[:80] if release.summary else '—' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="empty">还没有版本快照</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+{% if diff %}
+<section class="card" style="margin-top:16px">
+  <h2>最近两个版本的差异</h2>
+  <div class="split two">
+    <div>
+      <h3>新增（{{ diff.added|length }}）</h3>
+      <ul class="tight small">
+        {% for item in diff.added %}<li><code>{{ item }}</code></li>{% else %}<li class="subtle">无</li>{% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h3>删除（{{ diff.removed|length }}）</h3>
+      <ul class="tight small">
+        {% for item in diff.removed %}<li><code>{{ item }}</code></li>{% else %}<li class="subtle">无</li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="card" style="margin-top:16px">
+  <h2>按字段查影响</h2>
+  <form method="get" action="/model/versions" class="filters">
+    <input name="q" value="{{ q }}" placeholder="字段名，如 credit_limit">
+    <button class="btn" type="submit">查影响</button>
+  </form>
+  {% if impact %}
+  <p class="small subtle">字段 <code>{{ impact.q }}</code>：规则 {{ impact.rules|length }} 条、标注 {{ impact.notes|length }} 条、血缘 {{ impact.lineage|length }} 条。</p>
+  {% if impact.rules %}
+  <h3>引用该字段的规则</h3>
+  <ul class="tight small">
+    {% for rule in impact.rules %}<li>{{ rule.name }} · <code>{{ rule.condition }}</code></li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if impact.lineage %}
+  <h3>相关血缘</h3>
+  <ul class="tight small">
+    {% for row in impact.lineage %}
+    <li><code>{{ row.source_entity }}.{{ row.source_field }}</code> → <code>{{ row.target_entity }}.{{ row.target_field }}</code>（{{ row.kind }}）</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% endif %}
+</section>
+{% endblock %}
