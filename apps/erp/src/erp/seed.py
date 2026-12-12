@@ -94,8 +94,8 @@ class Seeder:
 
         admin_role = self.create("auth.role", code="admin", name="系统管理员",
                                  permissions="*", note="全部模块")
-        self.create("auth.role", code="sales", name="销售",
-                    permissions="sales,mdm,inventory", note="销售与主数据")
+        sales_role = self.create("auth.role", code="sales", name="销售",
+                                 permissions="sales,mdm,inventory", note="销售与主数据")
         self.create("auth.role", code="purchase", name="采购",
                     permissions="purchase,mdm,inventory", note="采购与主数据")
         self.create("auth.role", code="production", name="生产",
@@ -109,6 +109,17 @@ class Seeder:
                     role_id=admin_role.id, status="active")
         self.create("auth.user", username="wangqiang", display_name="王强",
                     role_id=admin_role.id, status="active")
+        self.create("auth.user", username="sales01", display_name="李明",
+                    role_id=sales_role.id, status="active")
+        self.create("auth.user", username="sales02", display_name="王强",
+                    role_id=sales_role.id, status="active")
+
+        self.create("auth.policy", role_id=sales_role.id, entity_key="sales.order",
+                    scope="own", owner_field="salesperson")
+        self.create("auth.policy", role_id=sales_role.id, entity_key="crm.opportunity",
+                    scope="own", owner_field="owner")
+        self.create("auth.policy", role_id=sales_role.id, entity_key="mdm.customer",
+                    scope="all", hidden_fields="credit_limit")
 
     def master_data(self) -> None:
         uoms = {}

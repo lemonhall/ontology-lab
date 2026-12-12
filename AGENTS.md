@@ -15,7 +15,7 @@ uv sync                                  # 安装依赖（Python 3.13）
 uv run python -m erp.seed --reset        # 重建演示库（约 300 条记录）
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 uv run python -m erp.mcp_server         # MCP server（stdio）
-uv run pytest                            # 全部测试（101 项）
+uv run pytest                            # 全部测试（104 项）
 uv run pytest tests/test_flows.py -q     # 只跑单据流
 ```
 
@@ -34,6 +34,8 @@ src/erp/supply.py            供需平衡与断供影响计算（BOM 展开）
 src/erp/traceability.py      批次追溯（成品 → 生产 → 组件批次 → 供应商）
 src/erp/semantics.py          语义层：业务术语、指标口径
 src/erp/reason.py             规则推理：条件求值与推断结果
+src/erp/permissions.py        行级/字段级数据策略
+src/erp/engine/migrate.py     加法式 schema 迁移
 src/erp/agent_tools.py       agent 工具注册表（MCP / 聊天 / 工具台共用）
 src/erp/mcp_server.py        stdio MCP server
 src/erp/chat.py              聊天 agent 循环（OpenAI 兼容）

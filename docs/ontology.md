@@ -58,8 +58,8 @@ web/* + flows/*    运行层：通用 CRUD 页面、REST API、跨单据过账
 
 ## 5. 已经形式化了什么
 
-- **类与属性**：79 个类、697 个属性、129 条对象属性。
-- **受控词表**：65 个枚举，跨模块共用（`doc_status`、`item_type`…）。
+- **类与属性**：80 个类、703 个属性、129 条对象属性。
+- **受控词表**：66 个枚举，跨模块共用（`doc_status`、`item_type`…）。
 - **状态机**：26 个，含源状态、目标状态、事件名、处理器名；另有 `external_states` 标注"由别的单据推动"的状态。
 - **不变量**：`qty > 0`、`qty_planned > 0`、`qty != 0`。
 - **派生规则**：行金额、盘点差异、工资实发。
@@ -379,6 +379,9 @@ P0：
 - **preflight**：`service.preflight()` 在 `SAVEPOINT` 里跑真实写入，再回滚；`POST /api/actions/{key}/{id}/{action}/validate` 返回 before/after diff。页面 `/whatif`。
 - **执行事件**：`meta.execution` 记录 entity/object/action/kind/actor/params/before/after/status/request_id/handler_version/result；`request_id` 唯一，重复请求直接回放。
 - **声明校验**：加载时校验处理器是否注册、迁移事件/状态是否重复；注册表原有 ref/enum/state 校验继续生效。
+- **数据录入**：表单 create/update 也走 `service.create_object` / `update_object`，记 `kind=create/update` 执行事件。
+- **行级/字段级权限**：`auth.policy`（角色、实体、scope=all/own、owner_field、hidden_fields），API 列表过滤、详情掩码。
+- **schema 迁移**：加载时对比模型与真实列，缺列 `ALTER TABLE ADD COLUMN`，指纹写入 `sys_setting.schema_version`。
 
 P1：
 

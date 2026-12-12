@@ -336,6 +336,31 @@ def apply_action(session, key: str, ident: str, name: str, params: dict | None =
             "label": action.label, "result": result}
 
 
+def create_object(session, key: str, data: dict, actor: str = "system"):
+    """Plain data entry, recorded like an action but without business rules."""
+    row = repo.create(session, key, data, actor)
+    after = _snapshot(session, key, row.id)
+    _record_execution(
+        session, entity_key=key, object_id=row.id, action="create",
+        kind="create", actor=actor, params={k: _jsonable(v) for k, v in data.items()},
+        before={}, after=after, request_id=None, handler_version="", result={},
+    )
+    return row
+
+
+def update_object(session, key: str, ident: str, data: dict, actor: str = "system"):
+    """Plain edit, recorded with a before/after diff."""
+    before = _snapshot(session, key, ident)
+    row = repo.update(session, key, ident, data, actor)
+    after = _snapshot(session, key, ident)
+    _record_execution(
+        session, entity_key=key, object_id=ident, action="update",
+        kind="update", actor=actor, params={k: _jsonable(v) for k, v in data.items()},
+        before=before, after=after, request_id=None, handler_version="", result={},
+    )
+    return row
+
+
 def preflight(session, key: str, ident: str, name: str, params: dict | None = None,
               actor: str = "preflight") -> dict:
     """Run the real write path inside a SAVEPOINT, then roll it back."""

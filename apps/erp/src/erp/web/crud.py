@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
-from ..engine import repo
+from ..engine import repo, service
 from ..engine.repo import OperationError, RefIndex, ValidationError
 from ..onto import REGISTRY
 from .deps import current_user, db_session
@@ -141,7 +141,7 @@ async def entity_create(request: Request, key: str,
     data = _form_values(entity, form)
     actor = user.display_name or user.username if user else "system"
     try:
-        obj = repo.create(session, key, data, actor)
+        obj = service.create_object(session, key, data, actor)
     except ValidationError as exc:
         return render(
             request, session, "form.html",
@@ -200,7 +200,7 @@ async def entity_update(request: Request, key: str, ident: str,
     data = _form_values(entity, form)
     actor = user.display_name or user.username if user else "system"
     try:
-        repo.update(session, key, ident, data, actor)
+        service.update_object(session, key, ident, data, actor)
     except ValidationError as exc:
         return render(
             request, session, "form.html",

@@ -12,7 +12,8 @@ from ..engine import repo
 from ..engine import service
 from ..engine.repo import OperationError, RefIndex, ValidationError
 from ..onto import REGISTRY
-from .deps import db_session
+from ..permissions import can_read, can_write, filter_rows, hidden_fields, mask
+from .deps import current_user, db_session
 
 router = APIRouter(prefix="/api")
 
@@ -32,14 +33,15 @@ def _entity_or_404(key: str):
     return entity
 
 
-def _row_json(row) -> dict:
+def _row_json(row, hidden: set[str] | None = None) -> dict:
+    hidden = hidden or set()
     return {
         "id": row.id,
         "entity": row.entity.key,
         "label": row.label,
         "status": row.status,
-        "data": {k: _ser(v) for k, v in row.raw.items()},
-        "display": row.display,
+        "data": {k: _ser(v) for k, v in row.raw.items() if k not in hidden},
+        "display": {k: v for k, v in row.display.items() if k not in hidden},
     }
 
 
@@ -176,7 +178,8 @@ async def api_run_action(key: str, ident: str, name: str, request: Request,
 
 
 @router.get("/{key}")
-def api_list(key: str, request: Request, session=Depends(db_session)):
+def api_list(key: str, request: Request, session=Depends(db_session),
+             user=Depends(current_user)):
     entity = _entity_or_404(key)
     params = request.query_params
     q = params.get("q", "")
@@ -191,7 +194,10 @@ def api_list(key: str, request: Request, session=Depends(db_session)):
     }
     rows, total = repo.list_rows(session, key, q=q, filters=filters,
                                  page=page, per=per, sort=params.get("sort"))
-    return {"total": total, "page": page, "per": per, "rows": [_row_json(r) for r in rows]}
+    rows = filter_rows(session, user, key, rows)
+    hidden = hidden_fields(session, user, key)
+    return {"total": len(rows), "page": page, "per": per,
+            "rows": [_row_json(r, hidden) for r in rows]}
 
 
 @router.get("/stock/on-hand")
@@ -228,19 +234,22 @@ async def api_create(key: str, request: Request, session=Depends(db_session)):
 
 
 @router.get("/{key}/{ident}")
-def api_get(key: str, ident: str, session=Depends(db_session)):
+def api_get(key: str, ident: str, session=Depends(db_session),
+            user=Depends(current_user)):
     entity = _entity_or_404(key)
     obj = repo.get(session, key, ident)
-    if obj is None:
+    if obj is None or not can_read(session, user, key, obj):
         raise HTTPException(status_code=404, detail="not found")
-    return _detail(session, entity, obj)
+    payload = _detail(session, entity, obj)
+    return mask(key, payload, hidden_fields(session, user, key))
 
 
 @router.patch("/{key}/{ident}")
-async def api_update(key: str, ident: str, request: Request, session=Depends(db_session)):
+async def api_update(key: str, ident: str, request: Request,
+                      session=Depends(db_session), user=Depends(current_user)):
     entity = _entity_or_404(key)
     obj = repo.get(session, key, ident)
-    if obj is None:
+    if obj is None or not can_write(session, user, key, obj):
         raise HTTPException(status_code=404, detail="not found")
     try:
         payload = await request.json()
@@ -256,8 +265,12 @@ async def api_update(key: str, ident: str, request: Request, session=Depends(db_
 
 
 @router.delete("/{key}/{ident}")
-def api_delete(key: str, ident: str, session=Depends(db_session)):
+def api_delete(key: str, ident: str, session=Depends(db_session),
+               user=Depends(current_user)):
     entity = _entity_or_404(key)
+    obj = repo.get(session, key, ident)
+    if obj is not None and not can_write(session, user, key, obj):
+        raise HTTPException(status_code=404, detail="not found")
     try:
         repo.delete(session, key, ident, "api")
     except OperationError as exc:
@@ -276,7 +289,7 @@ def api_transition(key: str, ident: str, event: str, session=Depends(db_session)
     return _detail(session, entity, obj)
 
 
-def _detail(session, entity, obj) -> dict:
+def _detail(session, entity, obj, hidden: set[str] | None = None) -> dict:
     view = repo.view(entity, obj, RefIndex(session))
     return {
         "id": obj.id, "entity": entity.key, "label": view.label,

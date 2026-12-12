@@ -266,7 +266,119 @@ mdm.order.customer_id: unknown ref target mdm.customr
 
 ---
 
-## 9. 有一件没做：字段级 ownership / overlay
+## 9. 数据录入也走同一个服务
+
+### 原来的问题
+
+表单新建、编辑走的是 `repo.create` / `repo.update`，绕过了执行记录。
+也就是说：业务动作有记录，手工改单没有。
+
+### 现在
+
+`crud.py` 改成调 `service.create_object` / `update_object`：
+
+- 新建记 `kind=create`；
+- 编辑记 `kind=update`，带 before/after；
+- 操作人、参数、时间都进 `meta.execution`。
+
+### 为什么不硬收进 Action
+
+“新建一张草稿单”本来就不是业务动作，它没有前置状态、没有业务规则。
+硬套 Action 会造出一堆空壳动作。
+
+现在的划分是：
+
+- **业务动作**（确认、过账、冻结）走 Action，有规则；
+- **数据录入**（建草稿、改字段）走 service，有记录、无业务规则。
+
+两者都留痕，区别在“有没有规则”。
+
+### MVC 类比
+
+Controller 里不再直接 `repo.create`，而是调 Service；Service 统一写日志。
+你本来就应该这么写。
+
+---
+
+## 10. 行级/字段级权限
+
+### 它是什么
+
+新增 `auth.policy`：
+
+| 字段 | 作用 |
+|---|---|
+| role_id | 哪个角色 |
+| entity_key | 哪个实体 |
+| scope | all / own |
+| owner_field | own 时按哪个字段比对 |
+| hidden_fields | 要隐藏的字段 |
+
+再写一个 `permissions.py`：
+
+- `can_read` / `can_write`：判断这一行能不能看/改；
+- `filter_rows`：列表按行过滤；
+- `hidden_fields`：详情里把字段摘掉。
+
+### 现在的效果
+
+销售角色（sales02，姓名王强）：
+
+- 销售订单列表：0 条（订单的 salesperson 都是李明）；
+- 客户详情：能看，但没有 `credit_limit`。
+
+管理员：全部可见。
+
+### MVC 类比
+
+你以前在 Controller 里写：
+
+```python
+if order.owner != current_user.name:
+    raise HTTPException(403)
+```
+
+现在这段判断被抽成策略数据，不用每个 Controller 写一遍。
+
+### 边界
+
+目前只接在 JSON API 上；网页列表/详情还没接。
+这是有意的：先把 Agent 和外部调用的口子守住。
+
+---
+
+## 11. schema 版本与迁移
+
+### 原来的问题
+
+改了实体声明（加一个字段），旧数据库不会自动加列。
+只能 `--reset`，数据全丢。
+
+### 现在
+
+`engine/migrate.py` 在 `create_all` 时做三件事：
+
+1. 建缺失的表（SQLAlchemy 本来就会）；
+2. 对比模型和真实列，缺列就 `ALTER TABLE ... ADD COLUMN`；
+3. 把 schema 指纹写进 `sys_setting.schema_version`。
+
+### 边界
+
+只做加法：
+
+- 加表、加列可以；
+- 改类型、删列、重命名不做（SQLite 不支持安全地做）。
+
+这不是 Alembic，但足够让“加字段不用重建库”。
+
+### MVC 类比
+
+你以前改 Model 加字段，要手工写 migration。
+现在至少“加字段”这件事自动了；复杂变更还是要人写。
+
+---
+
+## 12. 有一件没做：字段级 ownership / overlay
 
 开源项目 `operational-ontology` 有一个很妙的设计：每个字段声明“归谁所有”（业务系统还是本体），写的时候混写直接拒。
 
@@ -279,7 +391,7 @@ mdm.order.customer_id: unknown ref target mdm.customr
 
 ---
 
-## 10. 一张表总结
+## 13. 一张表总结
 
 | 改动 | 解决什么 | MVC 类比 |
 |---|---|---|
@@ -289,16 +401,19 @@ mdm.order.customer_id: unknown ref target mdm.customr
 | 声明校验 | 运行时才炸 | 编译期检查 |
 | 待确认动作 | 误操作不可逆 | 提交审批 |
 | 规则版本 | 历史结论漂移 | 配置生效日期 |
+| 数据录入走 service | 手工改单没记录 | Controller 调 Service |
+| 行级/字段级权限 | 谁都能看全部 | Controller 里的 owner 判断 |
+| schema 迁移 | 加字段要重建库 | 自动加列 |
 | What-if | 不敢试 | 试运行页面 |
 | SHACL 导出 | 外部工具读不懂 | 给外部看的 schema |
 
 ---
 
-## 11. 怎么自己验证
+## 14. 怎么自己验证
 
 ```powershell
 cd E:\development\ontology-lab\apps\erp
-uv run pytest -q          # 101 项
+uv run pytest -q          # 104 项
 uv run python -m erp.seed --reset
 uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 ```
@@ -312,7 +427,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 
 ---
 
-## 12. 最后一句
+## 15. 最后一句
 
 MVC 教会我们“请求进来、业务处理、数据落地”。
 这次加的是第四件事：**在落地之前，先证明它该落地、落地后能查、重复落地不会做两次。**

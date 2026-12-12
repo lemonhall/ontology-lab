@@ -32,7 +32,8 @@ class Database:
             cur.close()
 
     def create_all(self) -> None:
-        Base.metadata.create_all(self.engine)
+        from .engine.migrate import ensure_schema
+        self.schema = ensure_schema(self.engine)
 
     def drop_all(self) -> None:
         # The ontology contains a legitimate reference cycle

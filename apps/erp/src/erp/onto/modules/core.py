@@ -109,3 +109,18 @@ def register(reg) -> None:
         ),
     )
     reg.add(user)
+
+    reg.add(Entity(
+        key="auth.policy", name="数据策略", module=MODULE_KEY, table="auth_policy",
+        icon="🛡", display="entity_key",
+        description="按角色限定可见行（own）与隐藏字段。",
+        fields=(
+            R("role_id", "角色", "auth.role", required=True),
+            S("entity_key", "实体", required=True, max_len=60),
+            E("scope", "范围", "policy_scope", default="all"),
+            S("owner_field", "归属字段", max_len=40,
+              help="scope=own 时用来和用户名比对，如 salesperson、owner"),
+            S("hidden_fields", "隐藏字段", max_len=200, help="逗号分隔"),
+            T("note", "备注"),
+        ),
+    ))

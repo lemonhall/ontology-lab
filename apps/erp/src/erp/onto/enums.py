@@ -244,6 +244,9 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("rule_status", "规则状态", (
         ("draft", "草稿"), ("published", "已发布"), ("retired", "已停用"),
     )),
+    EnumDef("policy_scope", "数据范围", (
+        ("all", "全部"), ("own", "本人"),
+    )),
 
     # ---- contract --------------------------------------------------------
     EnumDef("contract_direction", "合同方向", (
