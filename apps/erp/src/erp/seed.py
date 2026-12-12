@@ -12,7 +12,7 @@ Run:
 from __future__ import annotations
 
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func, select
@@ -575,6 +575,55 @@ class Seeder:
         self.transition("crm.ticket", resolved, "start")
         self.transition("crm.ticket", resolved, "resolve")
 
+    def mes(self) -> None:
+        from datetime import datetime as _dt, time as _time
+        Order = MODELS["prod.order"]
+        cnc = self.one("eam.equipment", code="EQ-CNC-01")
+        wc = self.one("mdm.work_center", code="WC-CNC")
+        running = self.s.execute(
+            select(Order).where(Order.status == "in_progress").order_by(Order.created_at)
+        ).scalars().first()
+        completed = self.s.execute(
+            select(Order).where(Order.status == "completed").order_by(Order.created_at)
+        ).scalars().first()
+
+        today_report = self.create(
+            "prod.report", order_id=running.id if running else None,
+            operation_seq=10, work_center_id=wc.id, report_date=TODAY,
+            qty_good=Decimal("8"), qty_scrap=Decimal("1"), hours=Decimal("6"),
+            operator="王师傅",
+        )
+        yesterday = TODAY - timedelta(days=1)
+        old_report = self.create(
+            "prod.report", order_id=completed.id if completed else None,
+            operation_seq=10, work_center_id=wc.id, report_date=yesterday,
+            qty_good=Decimal("20"), qty_scrap=Decimal("1"), hours=Decimal("7.5"),
+            operator="王师傅",
+        )
+
+        self.create(
+            "mes.check", report_id=today_report.id, result="pass",
+            defect_qty=Decimal("0"), inspector="马涛", checked_at=TODAY,
+        )
+        self.create(
+            "mes.check", report_id=old_report.id, result="fail",
+            defect_qty=Decimal("2"), inspector="马涛", checked_at=yesterday,
+        )
+
+        closed = self.create(
+            "mes.downtime", equipment_id=cnc.id, work_center_id=wc.id,
+            reason="breakdown",
+            started_at=_dt.combine(yesterday, _time(14, 0)),
+            ended_at=_dt.combine(yesterday, _time(14, 40)),
+            minutes=40, status="closed", note="主轴报警，更换编码器",
+        )
+        self.create(
+            "mes.downtime", equipment_id=cnc.id, work_center_id=wc.id,
+            reason="breakdown",
+            started_at=_dt.combine(TODAY, _time(9, 10)),
+            minutes=0, status="open", note="刀库换刀失败，等待维修",
+        )
+
     def operations(self) -> None:
         # Equipment
         equipment = {}
@@ -693,6 +742,7 @@ def seed(session) -> None:
     seeder.transition("qm.ncr", ncr, "submit")
 
     seeder.operations()
+    seeder.mes()
 
     # An approval waiting for a human.
     seeder.create(

@@ -217,6 +217,18 @@ ENUMS: tuple[EnumDef, ...] = (
     EnumDef("customer_tier", "客户等级", (
         ("key", "重点客户"), ("normal", "普通"), ("small", "小客户"),
     )),
+
+    # ---- MES -------------------------------------------------------------
+    EnumDef("downtime_reason", "停机原因", (
+        ("breakdown", "设备故障"), ("setup", "换型调试"), ("material", "缺料"),
+        ("quality", "质量异常"), ("planned", "计划保养"), ("other", "其他"),
+    )),
+    EnumDef("downtime_status", "停机状态", (
+        ("open", "进行中"), ("closed", "已关闭"),
+    )),
+    EnumDef("mes_check_result", "过程检验结果", (
+        ("pass", "合格"), ("fail", "不合格"),
+    )),
 )
 
 ENUM_BY_KEY = {e.key: e for e in ENUMS}

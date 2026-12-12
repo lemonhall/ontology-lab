@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}MES 看板{% endblock %}
+{% block crumbs %}<span>MES 看板</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Manufacturing execution</div>
+    <h1>MES 看板</h1>
+    <p class="subtle">今天报了多少、报废多少、停了多少分钟、还有哪些工单在制。</p>
+  </div>
+  <div class="page-actions">
+    <a class="btn" href="/m/prod.report">报工记录</a>
+    <a class="btn" href="/m/mes.downtime">停机记录</a>
+    <a class="btn btn-primary" href="/demo/mes">看演示</a>
+  </div>
+</div>
+
+<div class="kpis">
+  <div class="kpi"><div class="kpi-label">今日良品</div><div class="kpi-value">{{ '%0.0f'|format(good) }}</div><div class="kpi-hint">{{ '%0.1f'|format(hours) }} 工时</div></div>
+  <div class="kpi"><div class="kpi-label">今日报废</div><div class="kpi-value">{{ '%0.0f'|format(scrap) }}</div><div class="kpi-hint">良率 {{ '%0.1f'|format(quality * 100) }}%</div></div>
+  <div class="kpi {% if open_downtimes %}kpi-warn{% endif %}"><div class="kpi-label">进行中停机</div><div class="kpi-value">{{ open_downtimes|length }}</div><div class="kpi-hint">已停 {{ open_minutes }} 分钟</div></div>
+  <div class="kpi"><div class="kpi-label">在制工单</div><div class="kpi-value">{{ orders|length }}</div><div class="kpi-hint">released / in_progress</div></div>
+</div>
+
+<div class="two-col">
+  <section class="card">
+    <h2>今日报工</h2>
+    <table class="grid compact">
+      <thead><tr><th>报工单</th><th>工单</th><th>工作中心</th><th class="num-col">良品</th><th class="num-col">报废</th><th class="num-col">工时</th></tr></thead>
+      <tbody>
+        {% for r in reports %}
+        <tr>
+          <td>{{ r.number }}</td>
+          <td>{{ order_numbers.get(r.order_id, '—') }}</td>
+          <td>{{ centers.get(r.work_center_id).code if r.work_center_id in centers else '—' }}</td>
+          <td class="num-col">{{ '%0.0f'|format(r.qty_good or 0) }}</td>
+          <td class="num-col">{{ '%0.0f'|format(r.qty_scrap or 0) }}</td>
+          <td class="num-col">{{ r.hours or 0 }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="6" class="empty">今天还没有报工</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:18px">在制工单</h2>
+    <table class="grid compact">
+      <thead><tr><th>工单</th><th>状态</th><th>开工</th><th>完工</th></tr></thead>
+      <tbody>
+        {% for o in orders %}
+        <tr><td><a href="/m/prod.order/{{ o.id }}">{{ o.number }}</a></td><td>{{ o.status }}</td><td>{{ o.start_date or '—' }}</td><td>{{ o.due_date or '—' }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">没有在制工单</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>停机记录</h2>
+    <table class="grid compact">
+      <thead><tr><th>停机号</th><th>工作中心</th><th>原因</th><th class="num-col">分钟</th><th>状态</th></tr></thead>
+      <tbody>
+        {% for d in downtimes %}
+        <tr>
+          <td><a href="/m/mes.downtime/{{ d.id }}">{{ d.number }}</a></td>
+          <td>{{ centers.get(d.work_center_id).code if d.work_center_id in centers else '—' }}</td>
+          <td>{{ d.reason }}</td>
+          <td class="num-col">{{ d.minutes or 0 }}</td>
+          <td>{% if d.status == 'open' %}<span class="badge badge-bad">进行中</span>{% else %}<span class="badge badge-ok">已关闭</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">没有停机记录</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+
+    <h2 style="margin-top:18px">今日过程检验</h2>
+    <table class="grid compact">
+      <thead><tr><th>检验号</th><th>结果</th><th class="num-col">不良</th><th>检验员</th></tr></thead>
+      <tbody>
+        {% for c in checks %}
+        <tr><td>{{ c.number }}</td><td>{% if c.result == 'pass' %}<span class="badge badge-ok">合格</span>{% else %}<span class="badge badge-bad">不合格</span>{% endif %}</td><td class="num-col">{{ '%0.0f'|format(c.defect_qty or 0) }}</td><td>{{ c.inspector or '—' }}</td></tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">今天没有过程检验</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,73 @@
+<div class="demo-head">
+  <div class="demo-step-badge">{{ '开场' if step == 0 else ('第 ' ~ step ~ ' 步') }}</div>
+  <h2>{{ title }}</h2>
+  <p class="demo-lead">{{ lead }}</p>
+</div>
+
+{% if step == 0 %}
+<div class="demo-intro">
+  <div class="demo-intro-item"><strong>现场</strong><span>CNC 换刀失败，停机还没关闭。</span></div>
+  <div class="demo-intro-item"><strong>要回答</strong><span>停了多久、影响哪张工单、交期怎么调。</span></div>
+  <div class="demo-intro-item"><strong>动作</strong><span>关闭停机算时长，顺延工单改交期。</span></div>
+  <div class="demo-intro-item"><strong>安全</strong><span>演示库副本，真实停机不会被关闭。</span></div>
+</div>
+
+{% elif step == 1 %}
+<div class="demo-kpis">
+  <div class="demo-kpi"><span>今日良品</span><strong>8</strong></div>
+  <div class="demo-kpi"><span>今日报废</span><strong>1</strong></div>
+  <div class="demo-kpi demo-kpi-warn"><span>进行中停机</span><strong>1</strong></div>
+  <div class="demo-kpi"><span>在制工单</span><strong>1</strong></div>
+</div>
+<p class="small subtle">报工、停机、过程检验都在同一份本体里，看板只是把它们拼起来。</p>
+
+{% elif step == 2 and downtime %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ downtime.raw.number }}</div>
+  <dl class="props">
+    <div class="prop"><dt>原因</dt><dd>{{ downtime.display.reason }}</dd></div>
+    <div class="prop"><dt>设备</dt><dd>{{ downtime.display.equipment_id or '—' }}</dd></div>
+    <div class="prop"><dt>工作中心</dt><dd>{{ downtime.display.work_center_id }}</dd></div>
+    <div class="prop"><dt>开始</dt><dd>{{ downtime.raw.started_at }}</dd></div>
+    <div class="prop"><dt>状态</dt><dd>{{ downtime.display.status }}</dd></div>
+    <div class="prop"><dt>备注</dt><dd>{{ downtime.raw.note or '—' }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 3 and order %}
+<div class="demo-event-card">
+  <div class="demo-event-no">{{ order.raw.number }}</div>
+  <dl class="props">
+    <div class="prop"><dt>状态</dt><dd>{{ order.display.status }}</dd></div>
+    <div class="prop"><dt>开工</dt><dd>{{ order.display.start_date or '—' }}</dd></div>
+    <div class="prop"><dt>计划完工</dt><dd>{{ order.display.due_date or '—' }}</dd></div>
+    <div class="prop"><dt>计划数量</dt><dd>{{ order.display.qty_planned }}</dd></div>
+    <div class="prop"><dt>已完工</dt><dd>{{ order.display.qty_completed }}</dd></div>
+  </dl>
+</div>
+
+{% elif step == 4 %}
+<div class="demo-result">
+  <div class="demo-kpi"><span>停机时长</span><strong>{{ close['result']['minutes'] }} 分钟</strong></div>
+  <div class="demo-kpi"><span>工单</span><strong>{{ order.raw.number }}</strong></div>
+  <div class="demo-kpi"><span>新交期</span><strong>{{ delay['result']['due_date'] }}</strong></div>
+</div>
+<p class="small subtle">关闭停机时按开始时间自动算分钟；顺延只动开工/完工日，不动数量与组件。</p>
+
+{% elif step == 5 %}
+<table class="grid compact">
+  <thead><tr><th>时间</th><th>操作人</th><th>动作</th></tr></thead>
+  <tbody>
+    {% for a in audit %}
+    <tr><td class="small">{{ a.at.strftime('%m-%d %H:%M') }}</td><td class="small">{{ a.actor }}</td><td class="small"><span class="badge badge-info">{{ a.action }}</span></td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+<p class="small subtle">演示结束。真实库里这笔停机仍处于「进行中」。</p>
+{% endif %}
+
+<div class="demo-foot">
+  {% if tool %}<div class="demo-tool"><span class="badge badge-info">工具</span> <code>{{ tool.name }}</code> <span class="mono small subtle">{{ tool.args|tojson }}</span></div>{% endif %}
+  {% if ontology %}<div class="demo-onto"><span class="badge">本体</span> <span class="small">{{ ontology }}</span></div>{% endif %}
+  {% if note %}<p class="small subtle">{{ note }}</p>{% endif %}
+</div>
