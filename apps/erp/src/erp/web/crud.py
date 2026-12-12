@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import RedirectResponse
 
 from ..engine import repo, service
+from ..permissions import can_read, filter_rows
 from ..engine.models import MODELS
 from ..engine.repo import OperationError, RefIndex, ValidationError
 from ..onto import REGISTRY
@@ -96,6 +97,8 @@ def entity_list(request: Request, key: str,
         filters["status"] = status
 
     rows, total = repo.list_rows(session, key, q=q, filters=filters, page=page, per=per, sort=sort)
+    rows = filter_rows(session, user, key, rows)
+    total = len(rows)
     pages = max(1, (total + per - 1) // per)
 
     return render(
@@ -180,7 +183,7 @@ def entity_edit(request: Request, key: str, ident: str,
     if entity.module not in allowed_modules(session, user):
         return _deny(request, session)
     obj = repo.get(session, key, ident)
-    if obj is None:
+    if obj is None or not can_read(session, user, key, obj):
         return _deny(request, session, 404)
 
     values = {f.name: getattr(obj, f.name, None) for f in entity.stored_fields()}
@@ -239,7 +242,7 @@ def entity_detail(request: Request, key: str, ident: str,
     if entity.module not in allowed_modules(session, user):
         return _deny(request, session)
     obj = repo.get(session, key, ident)
-    if obj is None:
+    if obj is None or not can_read(session, user, key, obj):
         return _deny(request, session, 404)
 
     view = repo.view(entity, obj, RefIndex(session))
