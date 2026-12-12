@@ -12,6 +12,7 @@
 | 2 | [2026-12-12-ontology-layers.md](2026-12-12-ontology-layers.md) | 本体到底分几层：按 Palantir 官方定义重写 | 约 4600 | 可发 |
 | 3 | [2026-12-12-contract-ontology.md](2026-12-12-contract-ontology.md) | 合同体检怎么跑起来：从 PDF 到三条规则 | 约 4000 | 草稿 |
 | 4 | [2026-12-12-operational-ontology-comparison.md](2026-12-12-operational-ontology-comparison.md) | 什么是操作本体：P 社、远行、Datablau 与一套实验的对照（含免责） | 约 4300 | 可发 |
+| 5 | [2026-12-12-operational-ontology-landscape.md](2026-12-12-operational-ontology-landscape.md) | 操作本体的商业与开源现状：谁做到了，谁还差哪层（含免责） | 约 4500 | 可发 |
 
 ## 原稿（保留用于追溯）
 
