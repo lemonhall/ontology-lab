@@ -26,6 +26,10 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 
 ![销售订单](docs/img/order-detail.png)
 
+![知识图谱](docs/img/graph.png)
+
+![实例图](docs/img/graph-instance.png)
+
 ![What-if 试跑](docs/img/whatif.png)
 
 ![知识治理演示](docs/img/demo-governance.png)
@@ -39,7 +43,7 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 | 模块 | 16 |
 | 实体 | 81 |
 | 字段 | 720 |
-| 引用关系 | 129 |
+| 引用关系 | 133 |
 | 状态机 | 26 |
 | Action | 24 |
 | 测试 | 109 |
@@ -78,12 +82,19 @@ uv run uvicorn erp.main:app --host 127.0.0.1 --port 8710
 - `/reasoning`：规则即数据，前向链式求值，命中生成 finding；
 - 合同体检：条款冲突、义务时间线、转让权三查。
 
-### 5. 行级 / 字段级权限
+### 5. 知识图谱
+
+- `/graph` 本体图：81 个实体、133 条关系，按模块着色；
+- 实例图：选实体和对象，看它周围的对象（合同 → 条款/义务/权利）；
+- 滚轮缩放、拖拽平移、点节点跳真实单据；
+- 数据来自 `/graph.json` 与 `/graph/instance/{entity}/{id}`，无第三方图库。
+
+### 6. 行级 / 字段级权限
 
 `auth.policy` 按角色限定实体可见范围（all / own）与隐藏字段。
 API 列表按行过滤，详情按字段掩码；管理员不受限。
 
-### 6. 同一个 Agent 工具面
+### 7. 同一个 Agent 工具面
 
 MCP server、聊天、工具台共用一份工具注册表：
 
@@ -92,7 +103,7 @@ MCP server、聊天、工具台共用一份工具注册表：
 
 Agent 没有 SQL 通道，只能通过 Action 写入。
 
-### 7. 8 个引导演示
+### 8. 8 个引导演示
 
 `/demo` 下每个场景都跑在数据库副本上，可自动播放，不写真实库：
 

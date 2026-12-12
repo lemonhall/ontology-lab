@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+{% block title %}知识图谱{% endblock %}
+{% block crumbs %}<span>知识图谱</span>{% endblock %}
+{% block content %}
+<style>
+  .graph-toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:12px; }
+  .graph-toolbar .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .graph-toolbar .seg button { border:0; background:#fff; padding:6px 12px; font:inherit; cursor:pointer; }
+  .graph-toolbar .seg button.active { background:var(--accent); color:#fff; }
+  .graph-toolbar select, .graph-toolbar input { padding:6px 8px; border:1px solid var(--line); border-radius:8px; font:inherit; }
+  #graph-wrap { position:relative; background:#fbfcfd; border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  #graph-canvas { display:block; width:100%; height:640px; cursor:grab; }
+  #graph-tip { position:absolute; pointer-events:none; background:#111827; color:#fff; font-size:12px; padding:4px 8px; border-radius:6px; display:none; white-space:nowrap; }
+  .graph-legend { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; font-size:12px; color:var(--ink-soft); }
+  .graph-legend i { width:10px; height:10px; border-radius:50%; display:inline-block; margin-right:4px; }
+  .graph-hint { font-size:12px; color:var(--ink-mute); margin-top:8px; }
+</style>
+
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Graph</div>
+    <h1>知识图谱</h1>
+    <p class="subtle">本体图看实体和关系；实例图看一条记录周围的对象。点节点跳真实单据。</p>
+  </div>
+</div>
+
+<div class="graph-toolbar">
+  <div class="seg">
+    <button id="mode-schema" class="active" type="button">本体图</button>
+    <button id="mode-instance" type="button">实例图</button>
+  </div>
+  <span id="instance-controls" style="display:none; gap:8px; align-items:center; flex-wrap:wrap;">
+    <select id="entity-select"></select>
+    <select id="object-select"></select>
+    <button class="btn btn-sm" id="load-instance" type="button">加载</button>
+  </span>
+  <span class="small subtle" id="graph-stat"></span>
+</div>
+
+<div id="graph-wrap">
+  <canvas id="graph-canvas"></canvas>
+  <div id="graph-tip"></div>
+</div>
+<div class="graph-legend" id="graph-legend"></div>
+<p class="graph-hint">滚轮缩放，拖背景平移；点节点打开对应实体或单据。</p>
+
+<script>
+const canvas = document.getElementById('graph-canvas');
+const ctx = canvas.getContext('2d');
+const tip = document.getElementById('graph-tip');
+const legend = document.getElementById('graph-legend');
+const stat = document.getElementById('graph-stat');
+const palette = ['#2563eb','#7c3aed','#0891b2','#059669','#d97706','#dc2626','#db2777','#4b5563'];
+let colorCache = {};
+function colorFor(module) {
+  if (!colorCache[module]) {
+    let h = 0;
+    for (const ch of module || '') h = (h * 31 + ch.charCodeAt(0)) % 997;
+    colorCache[module] = palette[h % palette.length];
+  }
+  return colorCache[module];
+}
+
+let graph = {nodes: [], edges: []};
+let positions = new Map();
+let view = {scale: 1, x: 0, y: 0};
+let hovered = null;
+let mode = 'schema';
+let dragging = null;
+let last = null;
+
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+window.addEventListener('resize', resize);
+
+function begin() {
+  const count = graph.nodes.length || 1;
+  positions = new Map();
+  graph.nodes.forEach((n, i) => {
+    const angle = (i / count) * Math.PI * 2;
+    const radius = 180 + (i % 5) * 28;
+    positions.set(n.id, {x: Math.cos(angle) * radius, y: Math.sin(angle) * radius, vx: 0, vy: 0, node: n});
+  });
+  let ticks = 0;
+  const timer = setInterval(() => {
+    tick(0.9 - ticks / 320);
+    ticks += 1;
+    draw();
+    if (ticks > 320) { clearInterval(timer); fitView(); draw(); }
+  }, 16);
+}
+
+function tick(alpha) {
+  const nodes = [...positions.values()];
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i], b = nodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let d2 = dx * dx + dy * dy || 0.01;
+      let force = 2600 / d2;
+      const d = Math.sqrt(d2);
+      dx /= d; dy /= d;
+      a.vx += dx * force * alpha; a.vy += dy * force * alpha;
+      b.vx -= dx * force * alpha; b.vy -= dy * force * alpha;
+    }
+  }
+  for (const edge of graph.edges) {
+    const a = positions.get(edge.source), b = positions.get(edge.target);
+    if (!a || !b) continue;
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+    const force = (d - 130) * 0.02 * alpha;
+    dx /= d; dy /= d;
+    a.vx += dx * force; a.vy += dy * force;
+    b.vx -= dx * force; b.vy -= dy * force;
+  }
+  for (const n of nodes) {
+    n.vx -= n.x * 0.002 * alpha;
+    n.vy -= n.y * 0.002 * alpha;
+    n.x += n.vx; n.y += n.vy;
+    n.vx *= 0.82; n.vy *= 0.82;
+  }
+}
+
+function fitView() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  const xs = [...positions.values()].map(n => n.x);
+  const ys = [...positions.values()].map(n => n.y);
+  if (!xs.length) return;
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+  const scale = Math.min((w - 90) / spanX, (h - 70) / spanY, 1.6);
+  view.scale = Math.max(0.35, scale);
+  view.x = w / 2 - ((minX + maxX) / 2) * view.scale;
+  view.y = h / 2 - ((minY + maxY) / 2) * view.scale;
+}
+
+function screen(node) {
+  return {x: node.x * view.scale + view.x, y: node.y * view.scale + view.y};
+}
+
+function draw() {
+  const w = canvas.width / (window.devicePixelRatio || 1);
+  const h = canvas.height / (window.devicePixelRatio || 1);
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.translate(view.x, view.y);
+  ctx.scale(view.scale, view.scale);
+
+  for (const edge of graph.edges) {
+    const a = positions.get(edge.source), b = positions.get(edge.target);
+    if (!a || !b) continue;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 1 / view.scale;
+    ctx.stroke();
+    if (mode === 'instance' && view.scale > 0.8) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = `${10 / view.scale}px sans-serif`;
+      ctx.fillText(edge.label || '', (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+  }
+
+  for (const n of positions.values()) {
+    const node = n.node;
+    const r = (node.center ? 12 : 8) / view.scale;
+    ctx.beginPath();
+    ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = colorFor(node.module);
+    ctx.fill();
+    if (hovered === node.id) {
+      ctx.strokeStyle = '#111827';
+      ctx.lineWidth = 2 / view.scale;
+      ctx.stroke();
+    }
+    if (view.scale > 0.55 || node.center) {
+      ctx.fillStyle = '#334155';
+      ctx.font = `${11 / view.scale}px sans-serif`;
+      ctx.fillText(node.label, n.x + r + 3, n.y + 3);
+    }
+  }
+  ctx.restore();
+}
+
+function findNode(sx, sy) {
+  let best = null, bestD = 14;
+  for (const n of positions.values()) {
+    const p = screen(n);
+    const d = Math.hypot(p.x - sx, p.y - sy);
+    if (d < bestD) { bestD = d; best = n.node; }
+  }
+  return best;
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left, y = e.clientY - rect.top;
+  if (dragging) {
+    view.x += x - dragging.x; view.y += y - dragging.y;
+    dragging = {x, y};
+    draw();
+    return;
+  }
+  const node = findNode(x, y);
+  hovered = node ? node.id : null;
+  if (node) {
+    tip.style.display = 'block';
+    tip.style.left = (x + 12) + 'px';
+    tip.style.top = (y + 12) + 'px';
+    tip.textContent = node.label + ' · ' + node.entity;
+  } else {
+    tip.style.display = 'none';
+  }
+  draw();
+});
+canvas.addEventListener('mousedown', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  dragging = {x: e.clientX - rect.left, y: e.clientY - rect.top};
+  canvas.style.cursor = 'grabbing';
+});
+window.addEventListener('mouseup', () => { dragging = null; canvas.style.cursor = 'grab'; });
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+  const old = view.scale;
+  const next = Math.min(2.5, Math.max(0.35, old * (e.deltaY < 0 ? 1.1 : 0.9)));
+  view.x = mx - (mx - view.x) * (next / old);
+  view.y = my - (my - view.y) * (next / old);
+  view.scale = next;
+  draw();
+}, {passive: false});
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const node = findNode(e.clientX - rect.left, e.clientY - rect.top);
+  if (!node) return;
+  if (mode === 'schema') {
+    window.location.href = '/m/' + node.id;
+  } else {
+    const [entity, id] = node.id.split(':');
+    window.location.href = '/m/' + entity + '/' + id;
+  }
+});
+
+function renderLegend() {
+  const modules = [...new Set(graph.nodes.map(n => n.module))];
+  legend.innerHTML = modules.map(m =>
+    `<span><i style="background:${colorFor(m)}"></i>${m}</span>`).join('');
+}
+
+async function loadSchema() {
+  mode = 'schema';
+  document.getElementById('instance-controls').style.display = 'none';
+  const response = await fetch('/graph.json');
+  graph = await response.json();
+  stat.textContent = `${graph.nodes.length} 个实体 · ${graph.edges.length} 条关系`;
+  renderLegend();
+  begin();
+}
+
+async function loadEntityOptions() {
+  const response = await fetch('/graph.json');
+  const data = await response.json();
+  const select = document.getElementById('entity-select');
+  select.innerHTML = data.nodes.map(n => `<option value="${n.id}">${n.id} · ${n.label}</option>`).join('');
+  await loadObjects();
+}
+
+async function loadObjects() {
+  const key = document.getElementById('entity-select').value;
+  const select = document.getElementById('object-select');
+  select.innerHTML = '<option value="">加载中…</option>';
+  const response = await fetch('/api/' + encodeURIComponent(key) + '?per=50');
+  const data = await response.json();
+  select.innerHTML = data.rows.map(r =>
+    `<option value="${r.id}">${r.label || r.data.number || r.id.slice(0, 8)}</option>`).join('');
+}
+
+async function loadInstance() {
+  const key = document.getElementById('entity-select').value;
+  const id = document.getElementById('object-select').value;
+  if (!id) return;
+  mode = 'instance';
+  document.getElementById('instance-controls').style.display = 'inline-flex';
+  const response = await fetch(`/graph/instance/${encodeURIComponent(key)}/${encodeURIComponent(id)}`);
+  if (!response.ok) { stat.textContent = '加载失败'; return; }
+  graph = await response.json();
+  stat.textContent = `${graph.nodes.length} 个对象 · ${graph.edges.length} 条关系`;
+  renderLegend();
+  begin();
+}
+
+document.getElementById('mode-schema').addEventListener('click', () => {
+  document.getElementById('mode-schema').classList.add('active');
+  document.getElementById('mode-instance').classList.remove('active');
+  loadSchema();
+});
+document.getElementById('mode-instance').addEventListener('click', async () => {
+  document.getElementById('mode-schema').classList.remove('active');
+  document.getElementById('mode-instance').classList.add('active');
+  document.getElementById('instance-controls').style.display = 'inline-flex';
+  if (!document.getElementById('entity-select').options.length) {
+    await loadEntityOptions();
+  }
+});
+document.getElementById('entity-select').addEventListener('change', loadObjects);
+document.getElementById('load-instance').addEventListener('click', loadInstance);
+
+loadSchema().then(resize);
+</script>
+{% endblock %}
