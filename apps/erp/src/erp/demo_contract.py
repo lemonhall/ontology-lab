@@ -141,6 +141,18 @@ def goto(session, step: int) -> dict:
             ),
             tool={"name": "run_action", "args": {"action": "review"}},
             ontology="Action review → meta.finding（可关闭、可追踪）",
-            note="演示结束。真实库里的合同不会被改，只是读出风险。",
+            note="下一步：让 Agent 给出建议，由人决定是否采纳。",
+        )
+    elif step == 6:
+        status = decision.status if decision else "proposed"
+        payload.update(
+            title="第 6 步：人批准",
+            lead=(
+                f"Agent 提议「复核付款与转让条款」，决策 {decision.number if decision else ''}"
+                f" 当前状态 {status}。批准后才留下回执。"
+            ),
+            tool={"name": "run_action", "args": {"action": "approve"}},
+            ontology="meta.decision：规则 + 证据 + 提议人 + 批准人",
+            note="决策不是自动执行：Agent 提议，人批准，回执落库。",
         )
     return payload

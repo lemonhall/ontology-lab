@@ -28,7 +28,8 @@ def _first_po(session):
 
 
 def _qty(value) -> str:
-    return f"{value:,.3f}"
+    text = f"{value:,.3f}".rstrip("0").rstrip(".")
+    return text or "0"
 
 
 def goto(session, step: int) -> dict:

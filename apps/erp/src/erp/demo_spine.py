@@ -46,6 +46,8 @@ def goto(session, step: int) -> dict:
         )
     ).scalars()) if order else []
 
+    status_label = {"draft": "草稿", "confirmed": "已确认", "delivered": "已发货",
+                    "invoiced": "已开票", "paid": "已收款", "closed": "已关闭"}
     payload = {
         "step": step, "total": TOTAL, "title": "", "lead": "",
         "tool": None, "ontology": "", "note": "",
@@ -69,8 +71,8 @@ def goto(session, step: int) -> dict:
         )
     elif step == 2:
         payload.update(
-            title="第 2 步：订单确认",
-            lead=f"状态 {order.status}，承诺交期 {order.delivery_date}。",
+            title="第 2 步：订单状态",
+            lead=f"这张订单已经走到「{status_label.get(order.status, order.status)}」，承诺交期 {order.delivery_date}。",
             ontology="Transition：draft → confirmed",
             note="确认动作留下执行事件与审计。",
         )

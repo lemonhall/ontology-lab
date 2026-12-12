@@ -5,7 +5,7 @@
     <div class="chain-icon">📣</div>
     <div class="chain-title">客诉</div>
     <div class="chain-value">{{ ncr.raw.number }}</div>
-    <div class="chain-sub">{{ ncr.raw.qty }} 台 · {{ customer.name if customer else '—' }}</div>
+    <div class="chain-sub">{{ '%g'|format(ncr.raw.qty) }} 台 · {{ customer.name if customer else '—' }}</div>
   </div>
   <div class="trace-arrow">→</div>
   <div class="trace-card{% if step == 2 %} hot{% endif %}">

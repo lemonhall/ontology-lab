@@ -75,7 +75,7 @@ def goto(session, step: int) -> dict:
             title="第 2 步：停机事件",
             lead=(
                 f"{downtime.number}：{downtime.reason}，开始于 {downtime.started_at.strftime('%H:%M')}，"
-                f"工作中心 {downtime.work_center_id[:6]}。"
+                f"工作中心 {session.get(MODELS['mdm.work_center'], downtime.work_center_id).code}。"
             ),
             tool={"name": "get_object", "args": {"entity": "mes.downtime", "id": downtime.number}},
             ontology="Entity + 状态机：open",
