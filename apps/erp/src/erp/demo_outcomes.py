@@ -88,7 +88,21 @@ def outcome_for(session, key: str, step: int) -> dict:
                 ("发票", _count(session, "sales.invoice")),
                 ("收款", _count(session, "fin.payment"))]
 
+    deltas = {
+        "supply": "缺口 158，补单 50 件（草稿）后还剩 108。",
+        "contract": "4 条风险 → 1 条决策待批。",
+        "quality": "13 台在库 → 冻结，2 个客户已收货。",
+        "governance": "规则从 draft → published。",
+        "model": "标注从 5 条扩到全量 793 字段。",
+        "ontology": "推出 57 条事实，3 个 CQ 能答。",
+        "crm": "1 条线索 → 1 个客户 + 1 个商机。",
+        "mes": "停机 40 分钟 → 工单顺延 1 天。",
+        "supplier": "评分 20 → 风险 critical。",
+        "atp": "需求 20，可承诺 10。",
+        "spine": "订单 11,750 → 发票 13,277.50 → 收款 13,277.50。",
+    }
     return {
+        "delta": deltas.get(key, ""),
         "receipts": [
             {"action": r.action, "ref": r.external_ref, "status": r.status}
             for r in receipts

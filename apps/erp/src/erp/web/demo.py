@@ -9,6 +9,7 @@ from ..db import Database
 from ..demo import catalog, demo_path, goto, scenario
 from ..demo_figures import figure_for
 from ..demo_outcomes import outcome_for
+from ..demo_glossary import glossary_for
 from .deps import current_user, db_session
 from .templating import render, templates
 
@@ -68,6 +69,7 @@ def demo_goto(key: str, request: Request, payload: dict = Body(...),
         "title": data["title"],
         "figure": figures,
         "outcome": outcome,
+        "glossary": glossary_for(key),
         "html": html,
     }
 

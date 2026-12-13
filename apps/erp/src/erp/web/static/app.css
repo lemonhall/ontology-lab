@@ -496,3 +496,12 @@ a:hover { text-decoration: underline; }
 
 .decision-card { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 10px; padding: 12px; margin-bottom: 12px; }
 .decision-head { font-weight: 600; margin-bottom: 6px; }
+
+.demo-glossary { margin: -4px 0 14px; }
+.glossary { font-size: 12px; color: var(--ink-soft); }
+.glossary summary { cursor: pointer; color: var(--ink-soft); }
+.glossary dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; margin: 8px 0 0; }
+.glossary dt { font-weight: 600; color: var(--ink); }
+.glossary dd { margin: 0; }
+
+.outcome-delta { margin-top: 6px; font-size: 13px; color: #92400e; }

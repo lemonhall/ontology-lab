@@ -111,7 +111,13 @@ document.getElementById('approve-decision')?.addEventListener('click', async () 
 {% for rule in rules %}
 <div class="suggestion">
   <div class="suggestion-head"><strong>{{ rule.name }}</strong><span class="badge badge-bad">{{ rule.severity }}</span></div>
-  <code class="small">{{ rule.condition }}</code>
+  <p class="small">
+    {% if '保密' in rule.name %}合同同时存在保密义务和再许可授权，两者语义冲突。
+    {% elif '付款' in rule.name %}付款义务的履行日早于交付义务。
+    {% elif '转让' in rule.name %}允许对方在未通知的情况下转让合同权利。
+    {% else %}保密与转让条款同时出现，需要人工评估。{% endif %}
+  </p>
+  <details class="small"><summary>技术条件</summary><code>{{ rule.condition }}</code></details>
 </div>
 {% endfor %}
 <p class="small subtle">三条规则分别读条款、义务、权利——这就是本体把法律关系拆细之后的用处。</p>

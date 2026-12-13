@@ -23,6 +23,7 @@
 
 <section id="demo-figure" class="demo-figure"></section>
 <section id="demo-outcome" class="demo-outcome"></section>
+<section id="demo-glossary" class="demo-glossary"></section>
 
 <div class="demo-layout">
   <aside class="demo-steps" id="step-list"></aside>
@@ -87,6 +88,7 @@ async function go(step) {
   current = data.step;
   renderFigure(data.figure);
   renderOutcome(data.outcome, data.total);
+  renderGlossary(data.glossary);
   stage.innerHTML = data.html;
   stage.classList.remove('demo-enter');
   void stage.offsetWidth;
@@ -159,7 +161,16 @@ function renderOutcome(outcome, total) {
     '<div class="outcome-kpis">' + outcome.kpis.map(k =>
       '<div class="outcome-kpi"><span>' + k.label + '</span><strong>' + k.value + '</strong></div>'
     ).join('') + '</div>' +
+    (outcome.delta ? '<div class="outcome-delta">本次变化：' + outcome.delta + '</div>' : '') +
     '<div class="outcome-receipts">' + receipts + decisions + '</div>';
+}
+
+function renderGlossary(items) {
+  const host = document.getElementById('demo-glossary');
+  if (!items || !items.length) { host.innerHTML = ''; host.style.display = 'none'; return; }
+  host.style.display = 'block';
+  host.innerHTML = '<details class="glossary"><summary>本演示术语（' + items.length + '）</summary>' +
+    '<dl>' + items.map(i => '<dt>' + i.term + '</dt><dd>' + i.text + '</dd>').join('') + '</dl></details>';
 }
 
 function stopAuto() {
